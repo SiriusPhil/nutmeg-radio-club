@@ -3,12 +3,14 @@
     $config = [
         'canEdit' => $canEdit,
         'canLog' => $canEdit && $net->isOpen(),
+        'canManageMembers' => auth()->user()->can('manage-members'),
         'isOpen' => $net->isOpen(),
         'checkIns' => $checkIns,
         'urls' => [
             'store' => route('nets.check-ins.store', $net),
             'item' => route('nets.check-ins.update', [$net, '__ID__']),
             'lookup' => route('callsigns.show', '__CALL__'),
+            'memberQuick' => route('members.quick'),
         ],
     ];
 @endphp
@@ -113,6 +115,7 @@
                         <li class="flex cursor-pointer items-center gap-3 px-5 py-3 hover:bg-ink-50" @click="toggleAck(entry)" title="Click when acknowledged">
                             <span class="font-mono text-xl font-bold" x-text="entry.callsign"></span>
                             <span class="flex-1 truncate text-xl" :class="entry.name ? 'text-ink-800' : 'text-ink-300 italic text-base'" x-text="entry.name || (entry.state === 'saving' ? 'looking up…' : 'name unknown')"></span>
+                            <span x-show="entry.member" class="badge bg-emerald-100 text-emerald-700">Member</span>
                             <span x-show="entry.first_time" class="badge bg-signal-100 text-signal-700"><x-icon name="star" class="size-3" /> New</span>
                         </li>
                     </template>
@@ -128,6 +131,7 @@
             <h2 class="font-semibold">Check-in log</h2>
             <div class="flex gap-4 text-sm text-ink-500">
                 <span><span class="font-semibold tabular-nums text-ink-900" x-text="checkIns.filter(c => c.state !== 'error').length"></span> stations</span>
+                <span><span class="font-semibold tabular-nums text-ink-900" x-text="checkIns.filter(c => c.member).length"></span> members</span>
                 <span><span class="font-semibold tabular-nums text-ink-900" x-text="checkIns.filter(c => c.first_time).length"></span> first-timers</span>
             </div>
         </div>
@@ -175,6 +179,12 @@
                                     <button type="button" class="text-left" @click="startEdit(entry, 'callsign')" :class="canEdit ? 'cursor-text' : 'cursor-default'">
                                         <span class="font-mono text-base font-bold text-ink-900" x-text="entry.callsign"></span>
                                     </button>
+                                    <template x-if="entry.member">
+                                        <a :href="entry.member.url" class="badge ml-1 bg-emerald-100 text-emerald-700 hover:bg-emerald-200" :title="entry.member.type + ' member' + (entry.member.active ? '' : ' (lapsed)')"><x-icon name="user" class="size-3" /> Member</a>
+                                    </template>
+                                    <template x-if="!entry.member && canManageMembers && entry.state === 'saved'">
+                                        <button type="button" class="badge ml-1 bg-white text-ink-400 ring-1 ring-ink-200 hover:text-emerald-700 hover:ring-emerald-300 opacity-0 group-hover:opacity-100 focus:opacity-100 transition" @click="addMember(entry)" title="Add to the club member list"><x-icon name="plus" class="size-3" /> Member</button>
+                                    </template>
                                     <template x-if="entry.first_time"><span class="badge ml-1 bg-signal-100 text-signal-700">First check-in</span></template>
                                     <template x-if="entry.prior_check_ins > 0"><span class="badge ml-1 bg-ink-100 text-ink-500" x-text="`${entry.prior_check_ins} before`"></span></template>
                                 </td>

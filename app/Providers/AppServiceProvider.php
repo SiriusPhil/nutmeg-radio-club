@@ -48,6 +48,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-users', fn (User $user) => $user->isAdmin());
         Gate::define('run-nets', fn (User $user) => $user->canRunNets());
         Gate::define('view-nets', fn (User $user) => $user->is_active);
+        Gate::define('view-members', fn (User $user) => $user->is_active);
+        Gate::define('manage-members', fn (User $user) => $user->canRunNets());
         Gate::define('view-audit-log', fn (User $user) => $user->isAdmin());
 
         // Security audit trail

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Nets;
 
 use App\Http\Controllers\Controller;
 use App\Models\Callsign;
+use App\Models\Member;
 use App\Models\Net;
 use App\Models\NetCheckIn;
 use App\Services\Callsign\CallsignLookup;
@@ -102,11 +103,9 @@ class NetCheckInController extends Controller
 
         $prior = NetCheckIn::query()
             ->where('net_id', '!=', $net->id)
-            ->where(fn ($q) => $q->where('callsign', $base)
-                ->orWhere('callsign', 'like', $base.'/%')
-                ->orWhere('callsign', 'like', '%/'.$base)
-                ->orWhere('callsign', 'like', '%/'.$base.'/%'))
+            ->forCallsign($base)
             ->count();
+        $member = Member::firstWhere('callsign', $base);
 
         return [
             'id' => $checkIn->id,
@@ -122,6 +121,12 @@ class NetCheckInController extends Controller
             'source' => $record?->source,
             'prior_check_ins' => $prior,
             'first_time' => $prior === 0,
+            'member' => $member ? [
+                'id' => $member->id,
+                'active' => $member->isActive(),
+                'type' => $member->membership_type,
+                'url' => route('members.show', $member),
+            ] : null,
         ];
     }
 }

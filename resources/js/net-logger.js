@@ -18,6 +18,7 @@ export default function netLogger(config) {
         urls: config.urls,
         canEdit: config.canEdit,
         canLog: config.canLog,
+        canManageMembers: config.canManageMembers,
         isOpen: config.isOpen,
         checkIns: config.checkIns.map((c) => ({ ...c, state: 'saved' })),
         call: '',
@@ -223,6 +224,19 @@ export default function netLogger(config) {
             this.previewCache.clear();
             this.highlight(entry.id);
             this.cancelEdit();
+        },
+
+        async addMember(entry) {
+            const res = await this.send('POST', this.urls.memberQuick, { callsign: entry.callsign });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                this.flash(data.message || 'Could not add that member.', 'error');
+                return;
+            }
+            // Every row for this station (e.g. W1ABC and W1ABC/M) gets the badge.
+            const base = baseCall(entry.callsign);
+            this.checkIns.filter((c) => baseCall(c.callsign) === base).forEach((c) => (c.member = data.member));
+            this.flash(data.message, 'info');
         },
 
         async remove(entry) {

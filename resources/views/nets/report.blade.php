@@ -22,7 +22,7 @@
     .details .k { color: #566b98; font-size: 8pt; text-transform: uppercase; letter-spacing: 1px; }
     .details .v { font-size: 10.5pt; font-weight: bold; }
     .stats { margin-top: 12px; }
-    .stats td { width: 33.3%; padding: 0 6px; }
+    .stats td { width: 25%; padding: 0 6px; }
     .stat { border: 1px solid #cfd7e8; border-radius: 6px; padding: 10px 12px; }
     .stat .n { font-size: 18pt; font-weight: bold; color: #d95606; }
     .stat .l { font-size: 8pt; color: #566b98; text-transform: uppercase; letter-spacing: 1px; }
@@ -66,6 +66,7 @@
     <table class="stats">
         <tr>
             <td><div class="stat"><div class="n">{{ $rows->count() }}</div><div class="l">Check-ins</div></div></td>
+            <td><div class="stat"><div class="n">{{ $rows->whereNotNull('member')->count() }}</div><div class="l">Club members</div></div></td>
             <td><div class="stat"><div class="n">{{ $firstTimers }}</div><div class="l">First-time check-ins</div></div></td>
             <td><div class="stat"><div class="n">{{ $first ? $first->format('g:i').'–'.$last->format('g:i a') : '—' }}</div><div class="l">Check-in window</div></div></td>
         </tr>
@@ -82,7 +83,7 @@
                     <td class="muted">{{ $i + 1 }}</td>
                     <td>{{ $r['time'] }}</td>
                     <td class="mono">{{ $r['callsign'] }}</td>
-                    <td>{{ $r['full_name'] && $r['full_name'] !== $r['name'] ? $r['full_name'] : ($r['name'] ?? '—') }}@if($r['first_time']) <span class="badge">First</span>@endif</td>
+                    <td>{{ $r['full_name'] && $r['full_name'] !== $r['name'] ? $r['full_name'] : ($r['name'] ?? '—') }}@if($r['member']) <span class="badge" style="background:#d1fae5;color:#047857">Member</span>@endif @if($r['first_time']) <span class="badge">First</span>@endif</td>
                     <td>{{ $r['location'] }}</td>
                     <td>{{ $r['remarks'] }}</td>
                 </tr>

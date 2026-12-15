@@ -30,6 +30,12 @@ return [
             'icon' => 'radio',
             'ability' => 'view-nets',
         ],
-        // 'members' => ['label' => 'Members', 'route' => 'members.index', 'active' => 'members.*', 'icon' => 'users', 'ability' => 'view-members'],
+        'members' => [
+            'label' => 'Members',
+            'route' => 'members.index',
+            'active' => 'members.*',
+            'icon' => 'user',
+            'ability' => 'view-members',
+        ],
     ],
 ];

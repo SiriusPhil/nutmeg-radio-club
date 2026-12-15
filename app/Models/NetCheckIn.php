@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -17,6 +18,15 @@ class NetCheckIn extends Model
             'acknowledged' => 'boolean',
             'checked_in_at' => 'datetime',
         ];
+    }
+
+    /** Check-ins for a base callsign, also matching W1ABC/M, VE3/W1ABC etc. */
+    public function scopeForCallsign(Builder $query, string $base): void
+    {
+        $query->where(fn ($q) => $q->where('callsign', $base)
+            ->orWhere('callsign', 'like', $base.'/%')
+            ->orWhere('callsign', 'like', '%/'.$base)
+            ->orWhere('callsign', 'like', '%/'.$base.'/%'));
     }
 
     public function net(): BelongsTo
