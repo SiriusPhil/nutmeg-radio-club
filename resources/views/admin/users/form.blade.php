@@ -1,8 +1,8 @@
 @php($self = $user->exists && $user->is(auth()->user()))
-<x-layouts.app :title="$user->exists ? 'Edit user' : 'Add user'">
+<x-layouts.app :title="$user->exists ? 'Edit user' : 'Add person'">
     <div class="mx-auto max-w-2xl">
         <a href="{{ route('admin.users.index') }}" class="text-sm font-medium text-ink-500 hover:text-ink-700">← Users</a>
-        <h1 class="mt-2 text-2xl font-bold tracking-tight">{{ $user->exists ? 'Edit '.$user->name : 'Add a user' }}</h1>
+        <h1 class="mt-2 text-2xl font-bold tracking-tight">{{ $user->exists ? 'Edit '.$user->name : 'Add a person' }}</h1>
 
         <form method="POST" action="{{ $user->exists ? route('admin.users.update', $user) : route('admin.users.store') }}" class="card mt-6 space-y-6 p-6 sm:p-8">
             @csrf
@@ -14,20 +14,30 @@
                 <x-field name="email" label="Email (used to sign in)" type="email" :value="$user->email" required class="sm:col-span-2" />
             </div>
 
-            <fieldset @disabled($self)>
-                <legend class="label">Role</legend>
-                <div class="grid gap-3 sm:grid-cols-3">
-                    @foreach (\App\Enums\Role::cases() as $role)
-                        <label class="relative flex cursor-pointer flex-col rounded-xl p-4 ring-1 ring-ink-200 has-[:checked]:ring-2 has-[:checked]:ring-signal-500 has-[:checked]:bg-signal-50/50">
-                            <input type="radio" name="role" value="{{ $role->value }}" class="sr-only" @checked(old('role', $user->role?->value) === $role->value)>
-                            <span class="font-semibold">{{ $role->label() }}</span>
-                            <span class="mt-1 text-xs text-ink-500">{{ $role->description() }}</span>
-                        </label>
+            <div>
+                <div class="label">Club access</div>
+                <div class="overflow-hidden rounded-xl ring-1 ring-ink-200">
+                    @foreach ($clubs as $c)
+                        @php($current = old('clubs.'.$c->id, $user->exists ? $user->clubs->firstWhere('id', $c->id)?->pivot->role : null))
+                        <div class="flex items-center justify-between gap-4 border-b border-ink-100 px-4 py-2.5 last:border-0">
+                            <div class="min-w-0"><div class="truncate text-sm font-medium">{{ $c->name }}</div><div class="text-xs text-ink-400">{{ $c->short_name }}</div></div>
+                            <select name="clubs[{{ $c->id }}]" class="input w-40 py-1.5">
+                                <option value="">No access</option>
+                                @foreach (\App\Enums\Role::cases() as $role)
+                                    <option value="{{ $role->value }}" @selected($current === $role->value)>{{ $role->label() }}</option>
+                                @endforeach
+                            </select>
+                        </div>
                     @endforeach
                 </div>
-                @error('role') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
-                @if ($self) <p class="mt-2 text-xs text-ink-400">You can't change your own role or deactivate yourself.</p> @endif
-            </fieldset>
+            </div>
+
+            <label class="flex items-center gap-3 {{ $self ? 'opacity-50' : '' }}">
+                <input type="hidden" name="is_super_admin" value="0">
+                <input type="checkbox" name="is_super_admin" value="1" @checked(old('is_super_admin', $user->is_super_admin)) @disabled($self) class="size-4 rounded border-ink-300 text-signal-500 focus:ring-signal-500">
+                <span class="text-sm"><span class="font-medium">Platform admin</span> <span class="text-ink-500">— can open every club, add clubs and manage everyone's access</span></span>
+            </label>
+            @if ($self) <p class="-mt-3 text-xs text-ink-400">You can't remove your own platform admin access or deactivate yourself.</p> @endif
 
             <label class="flex items-center gap-3 {{ $self ? 'opacity-50' : '' }}">
                 <input type="hidden" name="is_active" value="0">

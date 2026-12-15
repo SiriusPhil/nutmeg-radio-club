@@ -23,7 +23,7 @@ class CallookProvider implements LookupProvider
     public function lookup(string $callsign): ?LookupResult
     {
         try {
-            $response = Http::timeout(config('gbarc.lookup.timeout', 5))
+            $response = Http::timeout(config('platform.lookup.timeout', 5))
                 ->acceptJson()
                 ->get(rtrim(config('services.callook.url'), '/').'/'.rawurlencode($callsign).'/json');
         } catch (ConnectionException $e) {

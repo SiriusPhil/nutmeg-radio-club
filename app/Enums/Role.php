@@ -11,7 +11,7 @@ enum Role: string
     public function label(): string
     {
         return match ($this) {
-            self::Admin => 'Administrator',
+            self::Admin => 'Club admin',
             self::NetControl => 'Net Control',
             self::Viewer => 'Viewer',
         };
@@ -20,9 +20,9 @@ enum Role: string
     public function description(): string
     {
         return match ($this) {
-            self::Admin => 'Everything, including managing user accounts.',
+            self::Admin => 'Runs the club here: nets, roster and who has access.',
             self::NetControl => 'Create and run nets, log check-ins.',
-            self::Viewer => 'Read-only access to nets and reports.',
+            self::Viewer => 'Read-only access to the club\'s nets and roster.',
         };
     }
 }

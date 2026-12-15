@@ -4,7 +4,7 @@
             <h1 class="text-2xl font-bold tracking-tight">Members</h1>
             <p class="mt-1 text-sm text-ink-500">The club roster. Net check-ins are credited to members by callsign.</p>
         </div>
-        @can('manage-members')
+        @can('manage-members', $currentClub)
             <a href="{{ route('members.create') }}" class="btn-primary"><x-icon name="plus" class="size-4" /> Add member</a>
         @endcan
     </div>

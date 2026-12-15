@@ -1,6 +1,6 @@
 <x-layouts.guest title="Sign in">
     <h2 class="text-2xl font-bold tracking-tight text-ink-900">Welcome back</h2>
-    <p class="mt-1 text-sm text-ink-500">Sign in to the {{ config('gbarc.club_short') }} control panel.</p>
+    <p class="mt-1 text-sm text-ink-500">Sign in to the {{ config('platform.name') }}.</p>
 
     @if (session('status'))
         <div class="mt-6 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('status') }}</div>

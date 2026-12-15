@@ -9,7 +9,12 @@ class AuditLog extends Model
 {
     public const UPDATED_AT = null;
 
-    protected $fillable = ['user_id', 'event', 'description', 'ip_address', 'user_agent'];
+    protected $fillable = ['user_id', 'club_id', 'event', 'description', 'ip_address', 'user_agent'];
+
+    public function club(): BelongsTo
+    {
+        return $this->belongsTo(Club::class);
+    }
 
     public function user(): BelongsTo
     {
@@ -22,6 +27,7 @@ class AuditLog extends Model
 
         return static::create([
             'user_id' => $userId ?? auth()->id(),
+            'club_id' => app()->bound('currentClub') ? app('currentClub')->id : null,
             'event' => $event,
             'description' => $description ? mb_substr($description, 0, 255) : null,
             'ip_address' => $request?->ip(),

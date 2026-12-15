@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Enums\Role;
+use App\Models\Club;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
@@ -13,9 +14,11 @@ use function Laravel\Prompts\text;
 
 class CreateAdmin extends Command
 {
-    protected $signature = 'gbarc:create-admin';
+    protected $signature = 'nutmeg:create-admin';
 
-    protected $description = 'Create an administrator account (you type the password; it is never stored in plain text)';
+    protected $aliases = ['gbarc:create-admin'];
+
+    protected $description = 'Create a platform administrator account (you type the password; it is never stored in plain text)';
 
     public function handle(): int
     {
@@ -40,12 +43,16 @@ class CreateAdmin extends Command
             'callsign' => $callsign ?: null,
             'email' => $email,
             'password' => $password,
-            'role' => Role::Admin,
             'is_active' => true,
         ]);
-        $user->forceFill(['email_verified_at' => now()])->save();
+        $user->forceFill(['email_verified_at' => now(), 'is_super_admin' => true])->save();
 
-        $this->info("Admin account created for {$user->name}. Sign in and you'll be asked to set up two-factor authentication.");
+        // Platform admins can open every club; also list them as admin of the first club.
+        if ($club = Club::orderBy('id')->first()) {
+            $club->users()->syncWithoutDetaching([$user->id => ['role' => Role::Admin->value]]);
+        }
+
+        $this->info("Platform admin account created for {$user->name}. Sign in and you'll be asked to set up two-factor authentication.");
 
         return self::SUCCESS;
     }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Members;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\Club;
 use App\Models\Member;
 use App\Models\NetCheckIn;
 use App\Services\Callsign\CallsignLookup;
@@ -15,13 +16,13 @@ use Illuminate\Validation\ValidationException;
 
 class MemberController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, Club $club)
     {
         $search = trim((string) $request->query('q'));
         $status = $request->query('status', 'active');
         $yearAgo = now()->subYear()->toDateString();
 
-        $members = Member::query()
+        $members = $club->members()
             ->when(in_array($status, array_keys(Member::STATUSES), true), fn ($q) => $q->where('status', $status))
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
                 ->where('callsign', 'like', "%{$search}%")
@@ -32,14 +33,14 @@ class MemberController extends Controller
             ->paginate(50)->withQueryString();
 
         // Net activity per member, in one query.
-        $activity = $this->activityFor($members->pluck('callsign')->all(), $yearAgo);
+        $activity = $this->activityFor($club, $members->pluck('callsign')->all(), $yearAgo);
 
-        $counts = Member::select('status', DB::raw('COUNT(*) AS n'))->groupBy('status')->pluck('n', 'status');
+        $counts = $club->members()->select('status', DB::raw('COUNT(*) AS n'))->groupBy('status')->pluck('n', 'status');
 
         return view('members.index', compact('members', 'search', 'status', 'activity', 'counts'));
     }
 
-    public function create(Request $request, CallsignLookup $lookup)
+    public function create(Request $request, Club $club, CallsignLookup $lookup)
     {
         $member = new Member(['membership_type' => 'Full', 'status' => 'active', 'member_since' => now()]);
 
@@ -50,9 +51,10 @@ class MemberController extends Controller
         return view('members.form', compact('member'));
     }
 
-    public function store(Request $request, CallsignLookup $lookup)
+    public function store(Request $request, Club $club)
     {
-        $member = new Member($this->validated($request));
+        $member = new Member($this->validated($request, $club));
+        $member->club_id = $club->id;
         $member->added_by = $request->user()->id;
         $member->save();
         AuditLog::record('member_added', "Added member {$member->callsign} {$member->fullName()}");
@@ -61,7 +63,7 @@ class MemberController extends Controller
     }
 
     /** One-click "make this check-in a member" from the net screen. */
-    public function quickAdd(Request $request, CallsignLookup $lookup): JsonResponse
+    public function quickAdd(Request $request, Club $club, CallsignLookup $lookup): JsonResponse
     {
         $request->validate(['callsign' => ['required', 'string', 'max:16']]);
         if (! CallsignLookup::isValid($request->input('callsign'))) {
@@ -69,12 +71,13 @@ class MemberController extends Controller
         }
         $base = CallsignLookup::baseCall($request->input('callsign'));
 
-        $member = Member::firstWhere('callsign', $base);
+        $member = $club->members()->firstWhere('callsign', $base);
         $created = false;
         if (! $member) {
             $member = new Member($this->fromLookup($lookup, $base) + [
                 'membership_type' => 'Full', 'status' => 'active', 'member_since' => now(),
             ]);
+            $member->club_id = $club->id;
             $member->added_by = $request->user()->id;
             $member->save();
             $created = true;
@@ -93,7 +96,7 @@ class MemberController extends Controller
         ], $created ? 201 : 200);
     }
 
-    public function show(Member $member)
+    public function show(Club $club, Member $member)
     {
         $checkIns = $member->checkIns()->with('net')->get()
             ->sortByDesc(fn ($c) => $c->net->net_date->format('Y-m-d').$c->checked_in_at->format('His'))
@@ -105,26 +108,26 @@ class MemberController extends Controller
             'last_90' => $checkIns->filter(fn ($c) => $c->net->net_date->gte(now()->subDays(90)))->count(),
             'first' => $checkIns->last()?->net->net_date,
             'last' => $checkIns->first()?->net->net_date,
-            'as_net_control' => \App\Models\Net::where('net_control_callsign', $member->callsign)->count(),
+            'as_net_control' => $club->nets()->where('net_control_callsign', $member->callsign)->count(),
         ];
 
         return view('members.show', compact('member', 'checkIns', 'stats'));
     }
 
-    public function edit(Member $member)
+    public function edit(Club $club, Member $member)
     {
         return view('members.form', compact('member'));
     }
 
-    public function update(Request $request, Member $member)
+    public function update(Request $request, Club $club, Member $member)
     {
-        $member->update($this->validated($request, $member));
+        $member->update($this->validated($request, $club, $member));
         AuditLog::record('member_updated', "Updated member {$member->callsign}");
 
         return redirect()->route('members.show', $member)->with('success', 'Member saved.');
     }
 
-    public function destroy(Member $member)
+    public function destroy(Club $club, Member $member)
     {
         AuditLog::record('member_deleted', "Removed member {$member->callsign} {$member->fullName()}");
         $member->delete();
@@ -133,7 +136,7 @@ class MemberController extends Controller
     }
 
     /** @return array<string, array{total:int, year:int, last:?string}> */
-    private function activityFor(array $callsigns, string $since): array
+    private function activityFor(Club $club, array $callsigns, string $since): array
     {
         $out = [];
         foreach ($callsigns as $call) {
@@ -145,6 +148,7 @@ class MemberController extends Controller
 
         $rows = NetCheckIn::query()
             ->join('nets', 'nets.id', '=', 'net_check_ins.net_id')
+            ->where('nets.club_id', $club->id)
             ->where(function ($q) use ($callsigns) {
                 foreach ($callsigns as $c) {
                     $q->orWhere(fn ($w) => $w->forCallsign($c));
@@ -185,7 +189,7 @@ class MemberController extends Controller
         ];
     }
 
-    private function validated(Request $request, ?Member $member = null): array
+    private function validated(Request $request, Club $club, ?Member $member = null): array
     {
         $data = $request->validate([
             'callsign' => ['required', 'string', 'max:16'],
@@ -208,7 +212,7 @@ class MemberController extends Controller
             throw ValidationException::withMessages(['callsign' => 'That doesn\'t look like a valid callsign.']);
         }
         $data['callsign'] = CallsignLookup::baseCall($data['callsign']);
-        if (Member::where('callsign', $data['callsign'])->when($member, fn ($q) => $q->whereKeyNot($member->id))->exists()) {
+        if ($club->members()->where('callsign', $data['callsign'])->when($member, fn ($q) => $q->whereKeyNot($member->id))->exists()) {
             throw ValidationException::withMessages(['callsign' => "{$data['callsign']} is already on the member list."]);
         }
         $data['arrl_member'] = $request->boolean('arrl_member');

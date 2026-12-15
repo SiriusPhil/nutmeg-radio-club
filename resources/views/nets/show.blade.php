@@ -1,9 +1,9 @@
 @php
-    $canEdit = auth()->user()->can('run-nets');
+    $canEdit = auth()->user()->can('run-nets', $currentClub);
     $config = [
         'canEdit' => $canEdit,
         'canLog' => $canEdit && $net->isOpen(),
-        'canManageMembers' => auth()->user()->can('manage-members'),
+        'canManageMembers' => auth()->user()->can('manage-members', $currentClub),
         'isOpen' => $net->isOpen(),
         'checkIns' => $checkIns,
         'urls' => [
@@ -69,7 +69,7 @@
 
                 <div class="mt-4 min-h-[4.5rem]">
                     <div x-show="preview.status === 'found'" x-cloak>
-                        <div class="text-3xl font-bold text-signal-300" x-text="preview.name || preview.full_name"></div>
+                        <div class="text-3xl font-bold text-amber-300" x-text="preview.name || preview.full_name"></div>
                         <div class="mt-1 text-sm text-ink-300">
                             <span x-text="preview.full_name"></span><span x-show="preview.location"> · <span x-text="preview.location"></span></span><span x-show="preview.license_class"> · <span x-text="preview.license_class"></span></span>
                         </div>
@@ -84,8 +84,8 @@
                         <div class="text-xs font-semibold uppercase tracking-widest text-ink-500">Just logged <span class="text-ink-600" x-text="'· #' + checkIns.filter(c => c.state !== 'error').length"></span></div>
                         <div class="mt-1 flex flex-wrap items-baseline gap-x-3">
                             <span class="font-mono text-2xl font-bold text-white" x-text="lastEntry?.callsign"></span>
-                            <span class="text-3xl font-bold text-signal-300" x-text="lastEntry?.name || (lastEntry?.state === 'saving' ? 'looking up…' : 'name unknown')"></span>
-                            <span x-show="lastEntry?.first_time" class="badge bg-signal-500/20 text-signal-200"><x-icon name="star" class="size-3" /> First check-in, welcome them!</span>
+                            <span class="text-3xl font-bold text-amber-300" x-text="lastEntry?.name || (lastEntry?.state === 'saving' ? 'looking up…' : 'name unknown')"></span>
+                            <span x-show="lastEntry?.first_time" class="badge bg-amber-400/15 text-amber-200"><x-icon name="star" class="size-3" /> First check-in, welcome them!</span>
                         </div>
                         <div class="mt-1 text-sm text-ink-400"><span x-text="lastEntry?.full_name"></span><span x-show="lastEntry?.location"> · <span x-text="lastEntry?.location"></span></span></div>
                     </div>
@@ -183,7 +183,7 @@
                                         <a :href="entry.member.url" class="badge ml-1 bg-emerald-100 text-emerald-700 hover:bg-emerald-200" :title="entry.member.type + ' member' + (entry.member.active ? '' : ' (lapsed)')"><x-icon name="user" class="size-3" /> Member</a>
                                     </template>
                                     <template x-if="!entry.member && canManageMembers && entry.state === 'saved'">
-                                        <button type="button" class="badge ml-1 bg-white text-ink-400 ring-1 ring-ink-200 hover:text-emerald-700 hover:ring-emerald-300 opacity-0 group-hover:opacity-100 focus:opacity-100 transition" @click="addMember(entry)" title="Add to the club member list"><x-icon name="plus" class="size-3" /> Member</button>
+                                        <button type="button" class="badge ml-1 hidden bg-white text-ink-400 ring-1 ring-ink-200 hover:text-emerald-700 hover:ring-emerald-300 group-hover:inline-flex focus:inline-flex" @click="addMember(entry)" title="Add to the club member list"><x-icon name="plus" class="size-3" /> Member</button>
                                     </template>
                                     <template x-if="entry.first_time"><span class="badge ml-1 bg-signal-100 text-signal-700">First check-in</span></template>
                                     <template x-if="entry.prior_check_ins > 0"><span class="badge ml-1 bg-ink-100 text-ink-500" x-text="`${entry.prior_check_ins} before`"></span></template>

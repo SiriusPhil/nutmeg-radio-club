@@ -39,7 +39,7 @@ return [
     'qrz' => [
         'username' => env('QRZ_USERNAME'),
         'password' => env('QRZ_PASSWORD'),
-        'agent' => env('QRZ_AGENT', 'GBARC-ControlPanel/1.0'),
+        'agent' => env('QRZ_AGENT', 'NutmegRadioClub/1.0'),
         'url' => env('QRZ_URL', 'https://xmldata.qrz.com/xml/current/'),
     ],
 

@@ -27,6 +27,11 @@ class Net extends Model
         ];
     }
 
+    public function club(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Club::class);
+    }
+
     public function checkIns(): HasMany
     {
         return $this->hasMany(NetCheckIn::class)->orderBy('checked_in_at')->orderBy('id');

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Club;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -13,7 +14,7 @@ class AuthTest extends TestCase
     public function test_guests_are_sent_to_login(): void
     {
         $this->get('/dashboard')->assertRedirect('/login');
-        $this->get('/login')->assertOk()->assertSee('Welcome back')->assertHeader('X-Frame-Options', 'DENY');
+        $this->get('/login')->assertOk()->assertSee('Welcome back')->assertSee('nutmeg-logo', false)->assertHeader('X-Frame-Options', 'DENY');
     }
 
     public function test_public_registration_is_disabled(): void
@@ -23,10 +24,11 @@ class AuthTest extends TestCase
 
     public function test_user_can_sign_in_and_it_is_logged(): void
     {
-        $user = User::factory()->create(['email' => 'nc@example.com']);
+        $user = User::factory()->inClub(Club::firstWhere('slug', 'gbarc'))->create(['email' => 'nc@example.com']);
 
         $this->post('/login', ['email' => 'NC@example.com', 'password' => 'password'])
             ->assertRedirect('/dashboard');
+        $this->get('/dashboard')->assertRedirect('/clubs/gbarc');
 
         $this->assertAuthenticatedAs($user);
         $this->assertNotNull($user->fresh()->last_login_at);
@@ -75,7 +77,15 @@ class AuthTest extends TestCase
     {
         $admin = User::factory()->admin()->withTwoFactor()->create();
 
-        $this->actingAs($admin)->get('/dashboard')->assertOk()->assertSee('Recent nets');
+        $this->actingAs($admin)->get('/dashboard')->assertOk()->assertSee('Clubs on the platform')->assertSee('Greater Bridgeport Amateur Radio Club');
+        $this->actingAs($admin)->get('/clubs/gbarc')->assertOk()->assertSee('Recent nets');
+    }
+
+    public function test_club_admin_must_turn_on_two_factor_too(): void
+    {
+        $clubAdmin = User::factory()->inClub(Club::firstWhere('slug', 'gbarc'), 'admin')->create();
+
+        $this->actingAs($clubAdmin)->get('/clubs/gbarc')->assertRedirect('/account');
     }
 
     public function test_two_factor_user_is_challenged_at_login(): void

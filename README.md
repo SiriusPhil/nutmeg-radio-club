@@ -1,17 +1,28 @@
-# GBARC Control Panel
+# Nutmeg Radio Club
 
-Members' control panel for the **Greater Bridgeport Amateur Radio Club**.
+The platform for Connecticut's radio community: tools for local clubs, shared
+expertise and statewide resources. The **Greater Bridgeport Amateur Radio
+Club (GBARC)** is the first club on it.
 Laravel 13 · MySQL/MariaDB · Tailwind CSS · Alpine.js · Laravel Fortify.
 
-## Club apps (modules)
+## How it's organised
 
-| Module | What it does |
+- **Clubs** each have their own nets, member roster and team, at `/clubs/<slug>`.
+  Clubs stay independent; the platform connects them.
+- **People** have one account and a role in each club they belong to:
+  *Club admin*, *Net Control* or *Viewer*.
+- **Platform admins** can open every club, add clubs, and manage everyone's access.
+
+## Club tools (modules)
+
+| Tool | What it does |
 | --- | --- |
-| **Net Attendance** | Log nets (date, time, sponsor, net control, frequency, mode, repeater) and check-ins. Type a callsign, press **Tab** or **Enter**: the station is logged and its operator's name appears at once. |
+| **Net Attendance** | Log nets (date, time, sponsor, net control, frequency, mode, repeater) and check-ins. Type a callsign, press **Tab** or **Enter**: the station is logged and its operator's name appears at once. Edit entries in place; PDF report and CSV export. |
+| **Members** | The club roster. Add members on the fly from a check-in; activity is credited by callsign. |
 
-Add another app by adding an entry under `modules` in `config/gbarc.php` and a
-route file in `routes/modules/<key>.php` (it is picked up automatically with
-login, 2FA and active-account checks applied).
+Add a tool with an entry under `club_modules` in `config/platform.php` and a
+route file in `routes/modules/<key>.php`. Its routes are mounted under
+`/clubs/{club}` with login, 2FA, active-account and club-membership checks.
 
 ## Running a net
 
@@ -50,12 +61,12 @@ Portable/mobile suffixes are handled (`W1ABC/M`, `VE3/W1ABC`).
 ## Local setup (Laravel Herd)
 
 ```bash
-cd ~/Sites/gbarc
+cd ~/Sites/gbarc   # (folder name kept from the first version)
 cp .env.example .env          # then edit DB_* and QRZ_* values
 php artisan key:generate
 mysql -u root -e "CREATE DATABASE gbarc CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 php artisan migrate
-php artisan gbarc:create-admin   # you type your own password
+php artisan nutmeg:create-admin  # platform admin; you type your own password
 herd secure gbarc                # HTTPS, needed for the secure session cookie
 open https://gbarc.test
 ```

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\Club;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -15,44 +16,51 @@ class UserController extends Controller
 {
     public function index()
     {
-        $users = User::orderByDesc('is_active')->orderBy('name')->get();
+        $users = User::with('clubs')->orderByDesc('is_active')->orderBy('name')->get();
 
         return view('admin.users.index', compact('users'));
     }
 
     public function create()
     {
-        return view('admin.users.form', ['user' => new User(['role' => Role::NetControl, 'is_active' => true])]);
+        return view('admin.users.form', ['user' => new User(['is_active' => true]), 'clubs' => Club::orderBy('name')->get()]);
     }
 
     public function store(Request $request)
     {
         $data = $this->validated($request, null);
         $user = User::create($data);
-        AuditLog::record('user_created', "Created account for {$user->email} ({$user->role->label()})");
+        $user->forceFill(['is_super_admin' => $request->boolean('is_super_admin')])->save();
+        $this->syncClubRoles($request, $user);
+        AuditLog::record('user_created', "Created account for {$user->email}");
 
         return redirect()->route('admin.users.index')->with('success', "Account created for {$user->name}. Give them their temporary password privately.");
     }
 
     public function edit(User $user)
     {
-        return view('admin.users.form', compact('user'));
+        $user->load('clubs');
+
+        return view('admin.users.form', ['user' => $user, 'clubs' => Club::orderBy('name')->get()]);
     }
 
     public function update(Request $request, User $user)
     {
         $data = $this->validated($request, $user);
 
+        $superAdmin = $request->boolean('is_super_admin');
         if ($user->is($request->user())) {
             // Don't let an admin lock themselves out.
-            $data['role'] = Role::Admin->value;
             $data['is_active'] = true;
+            $superAdmin = true;
         }
         if (blank($data['password'] ?? null)) {
             unset($data['password']);
         }
 
         $user->update($data);
+        $user->forceFill(['is_super_admin' => $superAdmin])->save();
+        $this->syncClubRoles($request, $user);
         AuditLog::record('user_updated', "Updated account {$user->email}".(isset($data['password']) ? ' (password reset)' : ''));
 
         return redirect()->route('admin.users.index')->with('success', "Saved {$user->name}.");
@@ -86,14 +94,26 @@ class UserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'callsign' => ['nullable', 'string', 'max:16', 'regex:/^[A-Za-z0-9\/]+$/', Rule::unique('users')->ignore($user?->id)],
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user?->id)],
-            'role' => ['required', new Enum(Role::class)],
+            'clubs' => ['array'],
+            'clubs.*' => ['nullable', new Enum(Role::class)],
             'is_active' => ['boolean'],
             'password' => [$user ? 'nullable' : 'required', 'string', Password::defaults(), 'confirmed'],
         ]);
         $data['email'] = strtolower($data['email']);
         $data['callsign'] = filled($data['callsign'] ?? null) ? strtoupper($data['callsign']) : null;
         $data['is_active'] = $request->boolean('is_active');
+        unset($data['clubs']);
 
         return $data;
+    }
+
+    /** clubs[club_id] = role, or empty for no access. */
+    private function syncClubRoles(Request $request, User $user): void
+    {
+        $sync = collect($request->input('clubs', []))
+            ->filter(fn ($role) => filled($role) && Role::tryFrom($role))
+            ->mapWithKeys(fn ($role, $clubId) => [(int) $clubId => ['role' => $role]])
+            ->filter(fn ($v, $clubId) => Club::whereKey($clubId)->exists());
+        $user->clubs()->sync($sync->all());
     }
 }

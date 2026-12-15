@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Nets;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\Club;
 use App\Models\Net;
 use App\Services\Callsign\CallsignLookup;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -13,11 +14,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class NetController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, Club $club)
     {
         $search = trim((string) $request->query('q'));
 
-        $nets = Net::query()
+        $nets = $club->nets()
             ->withCount('checkIns')
             ->when($search !== '', function ($q) use ($search) {
                 $q->where(function ($q) use ($search) {
@@ -33,16 +34,16 @@ class NetController extends Controller
         return view('nets.index', compact('nets', 'search'));
     }
 
-    public function create(Request $request)
+    public function create(Request $request, Club $club)
     {
-        $last = Net::latest('net_date')->latest('id')->first();
+        $last = $club->nets()->latest('net_date')->latest('id')->first();
 
         // Pre-fill from the most recent net, since most nets repeat weekly.
         $net = new Net([
-            'name' => $last?->name ?? 'GBARC Weekly Net',
+            'name' => $last?->name ?? $club->short_name.' Weekly Net',
             'net_date' => now()->toDateString(),
             'start_time' => $last?->start_time ? substr($last->start_time, 0, 5) : '20:00',
-            'sponsor' => $last?->sponsor ?? config('gbarc.club_short'),
+            'sponsor' => $last?->sponsor ?? $club->short_name,
             'net_control_callsign' => $request->user()->callsign,
             'net_control_name' => $request->user()->callsign ? $request->user()->name : null,
             'frequency' => $last?->frequency,
@@ -53,9 +54,10 @@ class NetController extends Controller
         return view('nets.form', ['net' => $net, 'previous' => $last]);
     }
 
-    public function store(Request $request, CallsignLookup $lookup)
+    public function store(Request $request, Club $club, CallsignLookup $lookup)
     {
         $net = new Net($this->validated($request, $lookup));
+        $net->club_id = $club->id;
         $net->created_by = $request->user()->id;
         $net->save();
 
@@ -64,7 +66,7 @@ class NetController extends Controller
         return redirect()->route('nets.show', $net)->with('success', 'Net created. Start logging check-ins below.');
     }
 
-    public function show(Net $net)
+    public function show(Club $club, Net $net)
     {
         $net->load(['checkIns', 'creator']);
 
@@ -74,12 +76,12 @@ class NetController extends Controller
         ]);
     }
 
-    public function edit(Net $net)
+    public function edit(Club $club, Net $net)
     {
         return view('nets.form', ['net' => $net, 'previous' => null]);
     }
 
-    public function update(Request $request, Net $net, CallsignLookup $lookup)
+    public function update(Request $request, Club $club, Net $net, CallsignLookup $lookup)
     {
         $net->update($this->validated($request, $lookup));
         AuditLog::record('net_updated', "Updated net #{$net->id} {$net->name}");
@@ -87,7 +89,7 @@ class NetController extends Controller
         return redirect()->route('nets.show', $net)->with('success', 'Net details saved.');
     }
 
-    public function destroy(Net $net)
+    public function destroy(Club $club, Net $net)
     {
         AuditLog::record('net_deleted', "Deleted net #{$net->id} {$net->name} ({$net->net_date->toDateString()}) with {$net->checkIns()->count()} check-ins");
         $net->delete();
@@ -95,21 +97,21 @@ class NetController extends Controller
         return redirect()->route('nets.index')->with('success', 'Net deleted.');
     }
 
-    public function close(Net $net)
+    public function close(Club $club, Net $net)
     {
         $net->forceFill(['closed_at' => now()])->save();
 
         return redirect()->route('nets.show', $net)->with('success', 'Net closed. 73!');
     }
 
-    public function reopen(Net $net)
+    public function reopen(Club $club, Net $net)
     {
         $net->forceFill(['closed_at' => null])->save();
 
         return redirect()->route('nets.show', $net)->with('success', 'Net reopened.');
     }
 
-    public function export(Net $net): StreamedResponse
+    public function export(Club $club, Net $net): StreamedResponse
     {
         $filename = sprintf('net-%s-%d.csv', $net->net_date->toDateString(), $net->id);
 
@@ -130,7 +132,7 @@ class NetController extends Controller
     }
 
     /** Printable PDF report of a net, to send to whoever needs it. */
-    public function report(Request $request, Net $net)
+    public function report(Request $request, Club $club, Net $net)
     {
         $net->load('checkIns');
         $rows = $net->checkIns->map(fn ($c) => NetCheckInController::present($c, $net));
@@ -140,9 +142,10 @@ class NetController extends Controller
             'rows' => $rows,
             'firstTimers' => $rows->where('first_time', true)->count(),
             'generatedBy' => $request->user(),
+            'club' => $club,
         ])->setPaper('letter');
 
-        $filename = sprintf('%s Net Report %s.pdf', config('gbarc.club_short'), $net->net_date->toDateString());
+        $filename = sprintf('%s Net Report %s.pdf', $club->short_name, $net->net_date->toDateString());
 
         return $request->boolean('download') ? $pdf->download($filename) : $pdf->stream($filename);
     }

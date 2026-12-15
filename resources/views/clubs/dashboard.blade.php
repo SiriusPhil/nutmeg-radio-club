@@ -1,11 +1,11 @@
-<x-layouts.app title="Dashboard">
+<x-layouts.app title="Club home">
     <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
             <p class="text-sm font-medium text-signal-600">{{ now()->format('l, F j') }}</p>
             <h1 class="mt-1 text-3xl font-bold tracking-tight">Good {{ now()->hour < 12 ? 'morning' : (now()->hour < 18 ? 'afternoon' : 'evening') }}, {{ explode(' ', auth()->user()->name)[0] }}</h1>
-            <p class="mt-1 text-ink-500">{{ config('gbarc.club_name') }}</p>
+            <p class="mt-1 text-ink-500">{{ $club->name }}@if($club->callsign) · <span class="font-mono">{{ $club->callsign }}</span>@endif</p>
         </div>
-        @can('run-nets')
+        @can('run-nets', $club)
             <a href="{{ route('nets.create') }}" class="btn-primary"><x-icon name="plus" class="size-4" /> Start a net</a>
         @endcan
     </div>
@@ -17,7 +17,7 @@
                 <div class="font-semibold">{{ $open->name }} is open</div>
                 <div class="text-sm text-ink-300">{{ $open->net_date->format('D M j') }} · {{ $open->frequencyLabel() }} {{ $open->mode }} · {{ $open->check_ins_count }} check-ins</div>
             </div>
-            <span class="text-sm font-semibold text-signal-300">Continue logging →</span>
+            <span class="text-sm font-semibold text-amber-300">Continue logging →</span>
         </a>
     @endforeach
 
@@ -25,7 +25,7 @@
         @foreach ([
             ['Nets this year', $stats['nets_this_year'], 'calendar'],
             ['Check-ins this year', $stats['check_ins_this_year'], 'check-circle'],
-            ['Unique operators', $stats['unique_operators'], 'users'],
+            ['Active members', $stats['members'], 'user'],
             ['Avg. check-ins per net', $stats['average_check_ins'], 'activity'],
         ] as [$label, $value, $icon])
             <div class="card p-5">
@@ -65,7 +65,7 @@
                 @empty
                     <li class="px-6 py-12 text-center text-ink-500">
                         No nets logged yet.
-                        @can('run-nets') <a href="{{ route('nets.create') }}" class="font-medium text-signal-600">Start your first net</a>. @endcan
+                        @can('run-nets', $club) <a href="{{ route('nets.create') }}" class="font-medium text-signal-600">Start your first net</a>. @endcan
                     </li>
                 @endforelse
             </ul>
@@ -81,6 +81,7 @@
                         <span class="w-5 text-sm font-semibold text-ink-300">{{ $i + 1 }}</span>
                         <div class="flex-1">
                             <span class="font-mono font-semibold">{{ $r->callsign }}</span>
+                            @if (isset($memberCalls[$r->callsign])) <span class="badge bg-emerald-100 text-emerald-700">Member</span> @endif
                             <span class="text-sm text-ink-500">{{ $r->name }}</span>
                         </div>
                         <span class="badge bg-signal-50 text-signal-700">{{ $r->total }}</span>

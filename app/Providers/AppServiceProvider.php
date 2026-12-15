@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\AuditLog;
+use App\Models\Club;
 use App\Models\User;
 use App\Services\Callsign\CallookProvider;
 use App\Services\Callsign\CallsignLookup;
@@ -25,7 +26,7 @@ class AppServiceProvider extends ServiceProvider
                 'qrz' => QrzXmlProvider::class,
                 'callook' => CallookProvider::class,
             ];
-            $providers = collect(config('gbarc.lookup.providers'))
+            $providers = collect(config('platform.lookup.providers'))
                 ->map(fn ($key) => trim($key))
                 ->filter(fn ($key) => isset($available[$key]))
                 ->map(fn ($key) => $app->make($available[$key]))
@@ -44,13 +45,14 @@ class AppServiceProvider extends ServiceProvider
             return $this->app->isProduction() ? $rule->uncompromised() : $rule;
         });
 
-        // Abilities
-        Gate::define('manage-users', fn (User $user) => $user->isAdmin());
-        Gate::define('run-nets', fn (User $user) => $user->canRunNets());
-        Gate::define('view-nets', fn (User $user) => $user->is_active);
-        Gate::define('view-members', fn (User $user) => $user->is_active);
-        Gate::define('manage-members', fn (User $user) => $user->canRunNets());
-        Gate::define('view-audit-log', fn (User $user) => $user->isAdmin());
+        // Abilities. Club abilities take the club: Gate::allows('run-nets', $club)
+        Gate::define('platform-admin', fn (User $user) => $user->isSuperAdmin());
+        Gate::define('manage-users', fn (User $user) => $user->isSuperAdmin());
+        Gate::define('view-audit-log', fn (User $user) => $user->isSuperAdmin());
+        Gate::define('view-club', fn (User $user, Club $club) => $user->roleIn($club) !== null && ($club->is_active || $user->isSuperAdmin()));
+        Gate::define('run-nets', fn (User $user, Club $club) => $user->canRunNetsIn($club));
+        Gate::define('manage-members', fn (User $user, Club $club) => $user->canRunNetsIn($club));
+        Gate::define('manage-club', fn (User $user, Club $club) => $user->isAdminOf($club));
 
         // Security audit trail
         Event::listen(Login::class, function (Login $event) {

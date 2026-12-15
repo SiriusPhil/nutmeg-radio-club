@@ -88,7 +88,7 @@ class QrzXmlProvider implements LookupProvider
     private function query(array $params): SimpleXMLElement
     {
         try {
-            $response = Http::timeout(config('gbarc.lookup.timeout', 5))
+            $response = Http::timeout(config('platform.lookup.timeout', 5))
                 ->accept('text/xml')
                 ->get(config('services.qrz.url'), $params + ['agent' => config('services.qrz.agent')]);
         } catch (ConnectionException $e) {

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Callsign;
+use App\Models\Club;
 use App\Models\Net;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -15,12 +16,15 @@ class NetAttendanceTest extends TestCase
 
     private User $nc;
 
+    private Club $club;
+
     protected function setUp(): void
     {
         parent::setUp();
         config(['services.qrz.username' => null]);
         Http::fake(['callook.info/*' => Http::response(['status' => 'VALID', 'name' => 'JANE DOE', 'address' => ['line2' => 'FAIRFIELD, CT 06824']])]);
-        $this->nc = User::factory()->create(['callsign' => 'W1NC']);
+        $this->club = Club::firstWhere('slug', 'gbarc');
+        $this->nc = User::factory()->inClub($this->club)->create(['callsign' => 'W1NC']);
     }
 
     private function makeNet(array $attrs = []): Net
@@ -29,6 +33,7 @@ class NetAttendanceTest extends TestCase
             'name' => 'GBARC Weekly Net', 'net_date' => '2026-12-15', 'sponsor' => 'GBARC',
             'frequency' => 146.52, 'mode' => 'FM',
         ]);
+        $net->club_id = $this->club->id;
         $net->save();
 
         return $net;
@@ -36,9 +41,9 @@ class NetAttendanceTest extends TestCase
 
     public function test_net_control_can_create_a_net(): void
     {
-        $this->actingAs($this->nc)->get('/nets/create')->assertOk()->assertSee('Start a net');
+        $this->actingAs($this->nc)->get('/clubs/gbarc/nets/create')->assertOk()->assertSee('Start a net');
 
-        $this->actingAs($this->nc)->post('/nets', [
+        $this->actingAs($this->nc)->post('/clubs/gbarc/nets', [
             'name' => 'GBARC Weekly Net', 'net_date' => '2026-12-15', 'start_time' => '20:00',
             'sponsor' => 'GBARC', 'net_control_callsign' => 'kc1abc', 'frequency' => '146.52', 'mode' => 'FM',
         ])->assertRedirect();
@@ -54,12 +59,12 @@ class NetAttendanceTest extends TestCase
         $net = $this->makeNet();
 
         $this->actingAs($this->nc)
-            ->postJson("/nets/{$net->id}/check-ins", ['callsign' => 'kc1abc'])
+            ->postJson("/clubs/gbarc/nets/{$net->id}/check-ins", ['callsign' => 'kc1abc'])
             ->assertCreated()
             ->assertJson(['callsign' => 'KC1ABC', 'name' => 'Jane', 'full_name' => 'Jane Doe', 'location' => 'Fairfield, CT', 'first_time' => true, 'duplicate' => false]);
 
         $this->actingAs($this->nc)
-            ->postJson("/nets/{$net->id}/check-ins", ['callsign' => 'KC1ABC'])
+            ->postJson("/clubs/gbarc/nets/{$net->id}/check-ins", ['callsign' => 'KC1ABC'])
             ->assertOk()->assertJson(['duplicate' => true]);
 
         $this->assertSame(1, $net->checkIns()->count());
@@ -72,23 +77,23 @@ class NetAttendanceTest extends TestCase
         $net = $this->makeNet();
 
         $this->actingAs($this->nc)
-            ->postJson("/nets/{$net->id}/check-ins", ['callsign' => 'KC1ABC/M'])
+            ->postJson("/clubs/gbarc/nets/{$net->id}/check-ins", ['callsign' => 'KC1ABC/M'])
             ->assertCreated()->assertJson(['prior_check_ins' => 1, 'first_time' => false]);
     }
 
     public function test_invalid_callsign_is_rejected(): void
     {
         $net = $this->makeNet();
-        $this->actingAs($this->nc)->postJson("/nets/{$net->id}/check-ins", ['callsign' => 'HELLO'])->assertStatus(422);
+        $this->actingAs($this->nc)->postJson("/clubs/gbarc/nets/{$net->id}/check-ins", ['callsign' => 'HELLO'])->assertStatus(422);
     }
 
     public function test_editing_a_name_remembers_it(): void
     {
         $net = $this->makeNet();
-        $id = $this->actingAs($this->nc)->postJson("/nets/{$net->id}/check-ins", ['callsign' => 'KC1ABC'])->json('id');
+        $id = $this->actingAs($this->nc)->postJson("/clubs/gbarc/nets/{$net->id}/check-ins", ['callsign' => 'KC1ABC'])->json('id');
 
         $this->actingAs($this->nc)
-            ->patchJson("/nets/{$net->id}/check-ins/{$id}", ['name' => 'Janie', 'acknowledged' => true])
+            ->patchJson("/clubs/gbarc/nets/{$net->id}/check-ins/{$id}", ['name' => 'Janie', 'acknowledged' => true])
             ->assertOk()->assertJson(['name' => 'Janie', 'acknowledged' => true]);
 
         $this->assertSame('Janie', Callsign::firstWhere('callsign', 'KC1ABC')->spokenName());
@@ -97,28 +102,28 @@ class NetAttendanceTest extends TestCase
     public function test_callsign_can_be_corrected_keeping_position(): void
     {
         $net = $this->makeNet();
-        $first = $this->actingAs($this->nc)->postJson("/nets/{$net->id}/check-ins", ['callsign' => 'KC1ABD'])->json('id');
-        $this->actingAs($this->nc)->postJson("/nets/{$net->id}/check-ins", ['callsign' => 'W1XYZ']);
+        $first = $this->actingAs($this->nc)->postJson("/clubs/gbarc/nets/{$net->id}/check-ins", ['callsign' => 'KC1ABD'])->json('id');
+        $this->actingAs($this->nc)->postJson("/clubs/gbarc/nets/{$net->id}/check-ins", ['callsign' => 'W1XYZ']);
 
         $this->actingAs($this->nc)
-            ->patchJson("/nets/{$net->id}/check-ins/{$first}", ['callsign' => 'kc1abc', 'remarks' => 'mobile'])
+            ->patchJson("/clubs/gbarc/nets/{$net->id}/check-ins/{$first}", ['callsign' => 'kc1abc', 'remarks' => 'mobile'])
             ->assertOk()->assertJson(['callsign' => 'KC1ABC', 'name' => 'Jane', 'remarks' => 'mobile']);
 
         $this->assertSame(['KC1ABC', 'W1XYZ'], $net->checkIns()->pluck('callsign')->all());
 
         // Can't change it to a call that's already in the net.
         $this->actingAs($this->nc)
-            ->patchJson("/nets/{$net->id}/check-ins/{$first}", ['callsign' => 'W1XYZ'])
+            ->patchJson("/clubs/gbarc/nets/{$net->id}/check-ins/{$first}", ['callsign' => 'W1XYZ'])
             ->assertStatus(422);
     }
 
     public function test_entries_on_closed_net_can_still_be_corrected(): void
     {
         $net = $this->makeNet();
-        $id = $this->actingAs($this->nc)->postJson("/nets/{$net->id}/check-ins", ['callsign' => 'KC1ABC'])->json('id');
-        $this->actingAs($this->nc)->post("/nets/{$net->id}/close");
+        $id = $this->actingAs($this->nc)->postJson("/clubs/gbarc/nets/{$net->id}/check-ins", ['callsign' => 'KC1ABC'])->json('id');
+        $this->actingAs($this->nc)->post("/clubs/gbarc/nets/{$net->id}/close");
 
-        $this->actingAs($this->nc)->patchJson("/nets/{$net->id}/check-ins/{$id}", ['location' => 'Easton, CT'])
+        $this->actingAs($this->nc)->patchJson("/clubs/gbarc/nets/{$net->id}/check-ins/{$id}", ['location' => 'Easton, CT'])
             ->assertOk()->assertJson(['location' => 'Easton, CT']);
     }
 
@@ -127,7 +132,7 @@ class NetAttendanceTest extends TestCase
         $net = $this->makeNet(['notes' => 'Quiet night.']);
         $net->checkIns()->create(['callsign' => 'KC1ABC', 'name' => 'Jane', 'checked_in_at' => now()]);
 
-        $response = $this->actingAs($this->nc)->get("/nets/{$net->id}/report?download=1")->assertOk();
+        $response = $this->actingAs($this->nc)->get("/clubs/gbarc/nets/{$net->id}/report?download=1")->assertOk();
         $this->assertSame('application/pdf', $response->headers->get('Content-Type'));
         $this->assertStringStartsWith('%PDF', $response->getContent());
         $this->assertStringContainsString('GBARC Net Report 2026-12-15.pdf', $response->headers->get('Content-Disposition'));
@@ -137,19 +142,19 @@ class NetAttendanceTest extends TestCase
     {
         $a = $this->makeNet();
         $b = $this->makeNet();
-        $id = $this->actingAs($this->nc)->postJson("/nets/{$a->id}/check-ins", ['callsign' => 'KC1ABC'])->json('id');
+        $id = $this->actingAs($this->nc)->postJson("/clubs/gbarc/nets/{$a->id}/check-ins", ['callsign' => 'KC1ABC'])->json('id');
 
-        $this->actingAs($this->nc)->deleteJson("/nets/{$b->id}/check-ins/{$id}")->assertNotFound();
+        $this->actingAs($this->nc)->deleteJson("/clubs/gbarc/nets/{$b->id}/check-ins/{$id}")->assertNotFound();
     }
 
     public function test_viewer_can_look_but_not_log(): void
     {
-        $viewer = User::factory()->viewer()->create();
+        $viewer = User::factory()->inClub($this->club, 'viewer')->create();
         $net = $this->makeNet();
 
-        $this->actingAs($viewer)->get("/nets/{$net->id}")->assertOk()->assertDontSee('Next check-in');
-        $this->actingAs($viewer)->postJson("/nets/{$net->id}/check-ins", ['callsign' => 'KC1ABC'])->assertForbidden();
-        $this->actingAs($viewer)->get('/nets/create')->assertForbidden();
+        $this->actingAs($viewer)->get("/clubs/gbarc/nets/{$net->id}")->assertOk()->assertDontSee('Next check-in');
+        $this->actingAs($viewer)->postJson("/clubs/gbarc/nets/{$net->id}/check-ins", ['callsign' => 'KC1ABC'])->assertForbidden();
+        $this->actingAs($viewer)->get('/clubs/gbarc/nets/create')->assertForbidden();
     }
 
     public function test_pages_render(): void
@@ -157,21 +162,21 @@ class NetAttendanceTest extends TestCase
         $net = $this->makeNet();
         $net->checkIns()->create(['callsign' => 'KC1ABC', 'name' => 'Jane', 'checked_in_at' => now()]);
 
-        $this->actingAs($this->nc)->get('/dashboard')->assertOk()->assertSee('GBARC Weekly Net');
-        $this->actingAs($this->nc)->get('/nets')->assertOk()->assertSee('146.520 MHz');
-        $this->actingAs($this->nc)->get('/nets?q=KC1ABC')->assertOk()->assertSee('GBARC Weekly Net');
-        $this->actingAs($this->nc)->get("/nets/{$net->id}")->assertOk()->assertSee('Next check-in')->assertSee('KC1ABC');
-        $this->actingAs($this->nc)->get("/nets/{$net->id}/edit")->assertOk();
+        $this->actingAs($this->nc)->get('/clubs/gbarc')->assertOk()->assertSee('GBARC Weekly Net');
+        $this->actingAs($this->nc)->get('/clubs/gbarc/nets')->assertOk()->assertSee('146.520 MHz');
+        $this->actingAs($this->nc)->get('/clubs/gbarc/nets?q=KC1ABC')->assertOk()->assertSee('GBARC Weekly Net');
+        $this->actingAs($this->nc)->get("/clubs/gbarc/nets/{$net->id}")->assertOk()->assertSee('Next check-in')->assertSee('KC1ABC');
+        $this->actingAs($this->nc)->get("/clubs/gbarc/nets/{$net->id}/edit")->assertOk();
         $this->actingAs($this->nc)->get('/callsigns/KC1ABC')->assertOk()->assertJson(['found' => true, 'name' => 'Jane']);
 
-        $csv = $this->actingAs($this->nc)->get("/nets/{$net->id}/export")->assertOk()->streamedContent();
+        $csv = $this->actingAs($this->nc)->get("/clubs/gbarc/nets/{$net->id}/export")->assertOk()->streamedContent();
         $this->assertStringContainsString('KC1ABC,Jane', $csv);
     }
 
     public function test_close_net_stops_logging_ui(): void
     {
         $net = $this->makeNet();
-        $this->actingAs($this->nc)->post("/nets/{$net->id}/close")->assertRedirect();
-        $this->actingAs($this->nc)->get("/nets/{$net->id}")->assertOk()->assertDontSee('Next check-in')->assertSee('Reopen');
+        $this->actingAs($this->nc)->post("/clubs/gbarc/nets/{$net->id}/close")->assertRedirect();
+        $this->actingAs($this->nc)->get("/clubs/gbarc/nets/{$net->id}")->assertOk()->assertDontSee('Next check-in')->assertSee('Reopen');
     }
 }

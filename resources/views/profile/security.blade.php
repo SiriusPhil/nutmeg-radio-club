@@ -73,7 +73,7 @@
                         @else
                             <a href="{{ route('profile.recovery-codes') }}" class="btn-ghost"><x-icon name="key" class="size-4" /> Show recovery codes</a>
                         @endif
-                        @unless ($user->mustSetUpTwoFactor() || in_array($user->role->value, config('gbarc.require_two_factor_for'), true))
+                        @unless ($user->requiresTwoFactor())
                             <form method="POST" action="{{ route('two-factor.disable') }}" onsubmit="return confirm('Turn off two-factor authentication?')">
                                 @csrf @method('DELETE')
                                 <button class="btn-ghost text-red-600">Turn off</button>
@@ -117,8 +117,15 @@
         <aside class="space-y-6">
             <div class="card p-6">
                 <h3 class="text-sm font-semibold uppercase tracking-wide text-ink-400">Your access</h3>
-                <p class="mt-3 text-lg font-semibold">{{ $user->role->label() }}</p>
-                <p class="text-sm text-ink-500">{{ $user->role->description() }}</p>
+                @if ($user->isSuperAdmin())
+                    <p class="mt-3 font-semibold">Platform admin</p>
+                    <p class="text-sm text-ink-500">You can open every club and manage everyone's access.</p>
+                @endif
+                <ul class="mt-3 space-y-2">
+                    @foreach ($user->clubs as $c)
+                        <li class="text-sm"><span class="font-medium">{{ $c->short_name }}</span> <span class="text-ink-500">· {{ \App\Enums\Role::tryFrom($c->pivot->role)?->label() }}</span></li>
+                    @endforeach
+                </ul>
                 @if ($user->last_login_at)
                     <dl class="mt-5 space-y-1 text-sm">
                         <dt class="text-ink-400">Last sign-in</dt>

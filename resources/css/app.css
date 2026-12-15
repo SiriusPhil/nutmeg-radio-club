@@ -9,7 +9,7 @@
     --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
     --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
 
-    /* GBARC palette: deep "night sky" navy with a signal-amber accent */
+    /* Nutmeg palette: deep navy (logo oval) with the ribbon red as accent */
     --color-ink-50: #f4f6fb;
     --color-ink-100: #e8ecf5;
     --color-ink-200: #cfd7e8;
@@ -22,16 +22,16 @@
     --color-ink-900: #141c31;
     --color-ink-950: #0b1120;
 
-    --color-signal-50: #fff8eb;
-    --color-signal-100: #feeac7;
-    --color-signal-200: #fdd38a;
-    --color-signal-300: #fcb54d;
-    --color-signal-400: #fb9b24;
-    --color-signal-500: #f5790b;
-    --color-signal-600: #d95606;
-    --color-signal-700: #b43909;
-    --color-signal-800: #922c0e;
-    --color-signal-900: #78260f;
+    --color-signal-50: #fdf3f3;
+    --color-signal-100: #fbe5e5;
+    --color-signal-200: #f7cfcf;
+    --color-signal-300: #f0aaaa;
+    --color-signal-400: #e57777;
+    --color-signal-500: #d63c3c;
+    --color-signal-600: #bf2a2a;
+    --color-signal-700: #a02121;
+    --color-signal-800: #851f1f;
+    --color-signal-900: #6f1f1f;
 }
 
 @layer base {

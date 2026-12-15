@@ -11,10 +11,10 @@
             @if ($net->exists) @method('PUT') @endif
 
             <div class="grid gap-5 sm:grid-cols-6">
-                <x-field name="name" label="Net name" :value="$net->name" required class="sm:col-span-6" placeholder="GBARC Weekly Net" />
+                <x-field name="name" label="Net name" :value="$net->name" required class="sm:col-span-6" placeholder="{{ $currentClub->short_name }} Weekly Net" />
                 <x-field name="net_date" label="Date" type="date" :value="optional($net->net_date)->format('Y-m-d')" required class="sm:col-span-3" />
                 <x-field name="start_time" label="Start time" type="time" :value="$net->start_time ? substr($net->start_time, 0, 5) : null" class="sm:col-span-3" />
-                <x-field name="sponsor" label="Sponsor" :value="$net->sponsor" required class="sm:col-span-6" hint="Who is sponsoring the net, e.g. GBARC, ARES, or a partner club." />
+                <x-field name="sponsor" label="Sponsor" :value="$net->sponsor" required class="sm:col-span-6" hint="Who is sponsoring the net, e.g. {{ $currentClub->short_name }}, ARES, or a partner club." />
             </div>
 
             <div class="border-t border-ink-100 pt-8">

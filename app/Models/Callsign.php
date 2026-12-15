@@ -41,7 +41,7 @@ class Callsign extends Model
 
     public function isStale(): bool
     {
-        $days = (int) config('gbarc.lookup.cache_days', 90);
+        $days = (int) config('platform.lookup.cache_days', 90);
 
         return ! $this->looked_up_at || $this->looked_up_at->lt(now()->subDays($days));
     }

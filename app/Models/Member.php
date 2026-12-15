@@ -43,6 +43,11 @@ class Member extends Model
     }
 
     /** All check-ins by this member's callsign, including /M, /P etc. */
+    public function club(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Club::class);
+    }
+
     public function checkIns(): Builder
     {
         return NetCheckIn::query()->forCallsign($this->callsign);

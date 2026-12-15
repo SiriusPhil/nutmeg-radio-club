@@ -3,7 +3,7 @@
 
     <div class="mt-2 mb-8 flex flex-wrap items-start justify-between gap-4">
         <div class="flex items-center gap-4">
-            <div class="grid size-16 place-items-center rounded-2xl bg-ink-950 font-mono text-lg font-bold text-signal-300">{{ \Illuminate\Support\Str::limit($member->callsign, 6, '') }}</div>
+            <div class="grid size-16 place-items-center rounded-2xl bg-ink-950 font-mono text-lg font-bold text-amber-300">{{ \Illuminate\Support\Str::limit($member->callsign, 6, '') }}</div>
             <div>
                 <h1 class="text-2xl font-bold tracking-tight"><span class="font-mono">{{ $member->callsign }}</span> · {{ $member->fullName() }}</h1>
                 <div class="mt-2 flex flex-wrap gap-2">
@@ -18,7 +18,7 @@
                 </div>
             </div>
         </div>
-        @can('manage-members')
+        @can('manage-members', $currentClub)
             <a href="{{ route('members.edit', $member) }}" class="btn-ghost"><x-icon name="pencil" class="size-4" /> Edit</a>
         @endcan
     </div>

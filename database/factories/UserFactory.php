@@ -30,19 +30,20 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
-            'role' => \App\Enums\Role::NetControl,
             'is_active' => true,
         ];
     }
 
+    /** Platform administrator. */
     public function admin(): static
     {
-        return $this->state(fn () => ['role' => \App\Enums\Role::Admin]);
+        return $this->state(fn () => ['is_super_admin' => true]);
     }
 
-    public function viewer(): static
+    /** Give the user a role in a club. */
+    public function inClub(\App\Models\Club $club, string $role = 'net_control'): static
     {
-        return $this->state(fn () => ['role' => \App\Enums\Role::Viewer]);
+        return $this->afterCreating(fn ($user) => $user->clubs()->attach($club->id, ['role' => $role]));
     }
 
     public function withTwoFactor(): static

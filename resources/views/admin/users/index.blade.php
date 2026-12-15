@@ -1,10 +1,10 @@
-<x-layouts.app title="Users">
+<x-layouts.app title="People & access">
     <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-bold tracking-tight">Users</h1>
-            <p class="mt-1 text-sm text-ink-500">Who can sign in, and what they can do. There is no public sign-up: accounts are created here.</p>
+            <h1 class="text-2xl font-bold tracking-tight">People &amp; access</h1>
+            <p class="mt-1 text-sm text-ink-500">Everyone who can sign in to the platform, and their role in each club. There is no public sign-up.</p>
         </div>
-        <a href="{{ route('admin.users.create') }}" class="btn-primary"><x-icon name="plus" class="size-4" /> Add user</a>
+        <a href="{{ route('admin.users.create') }}" class="btn-primary"><x-icon name="plus" class="size-4" /> Add person</a>
     </div>
 
     <div class="card overflow-hidden">
@@ -12,7 +12,7 @@
             <thead class="bg-ink-50/50">
                 <tr>
                     <th class="th">Name</th>
-                    <th class="th">Role</th>
+                    <th class="th">Clubs</th>
                     <th class="th hidden md:table-cell">Two-factor</th>
                     <th class="th hidden md:table-cell">Last sign-in</th>
                     <th class="th"></th>
@@ -31,7 +31,10 @@
                             </div>
                         </td>
                         <td class="td">
-                            <span class="badge {{ $user->isAdmin() ? 'bg-signal-100 text-signal-700' : 'bg-ink-100 text-ink-600' }}">{{ $user->role->label() }}</span>
+                            @if ($user->isSuperAdmin()) <span class="badge bg-signal-100 text-signal-700">Platform admin</span> @endif
+                            @foreach ($user->clubs as $c)
+                                <span class="badge bg-ink-100 text-ink-600">{{ $c->short_name }}: {{ \App\Enums\Role::tryFrom($c->pivot->role)?->label() }}</span>
+                            @endforeach
                             @unless ($user->is_active) <span class="badge bg-red-100 text-red-700">Deactivated</span> @endunless
                         </td>
                         <td class="td hidden md:table-cell">

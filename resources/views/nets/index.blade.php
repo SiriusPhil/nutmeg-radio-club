@@ -4,7 +4,7 @@
             <h1 class="text-2xl font-bold tracking-tight">Net Attendance</h1>
             <p class="mt-1 text-sm text-ink-500">Every net, its details and who checked in.</p>
         </div>
-        @can('run-nets')
+        @can('run-nets', $currentClub)
             <a href="{{ route('nets.create') }}" class="btn-primary"><x-icon name="plus" class="size-4" /> Start a net</a>
         @endcan
     </div>

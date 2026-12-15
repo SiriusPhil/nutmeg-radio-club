@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Nets;
 
 use App\Http\Controllers\Controller;
 use App\Models\Callsign;
+use App\Models\Club;
 use App\Models\Member;
 use App\Models\Net;
 use App\Models\NetCheckIn;
@@ -13,7 +14,7 @@ use Illuminate\Http\Request;
 
 class NetCheckInController extends Controller
 {
-    public function store(Request $request, Net $net, CallsignLookup $lookup): JsonResponse
+    public function store(Request $request, Club $club, Net $net, CallsignLookup $lookup): JsonResponse
     {
         $request->validate(['callsign' => ['required', 'string', 'max:16']]);
         $call = CallsignLookup::normalize($request->input('callsign'));
@@ -40,7 +41,7 @@ class NetCheckInController extends Controller
         return response()->json(['duplicate' => false] + self::present($checkIn, $net, $record), 201);
     }
 
-    public function update(Request $request, Net $net, NetCheckIn $checkIn, CallsignLookup $lookup): JsonResponse
+    public function update(Request $request, Club $club, Net $net, NetCheckIn $checkIn, CallsignLookup $lookup): JsonResponse
     {
         $data = $request->validate([
             'callsign' => ['sometimes', 'required', 'string', 'max:16'],
@@ -88,7 +89,7 @@ class NetCheckInController extends Controller
         return response()->json(self::present($checkIn->fresh(), $net));
     }
 
-    public function destroy(Net $net, NetCheckIn $checkIn): JsonResponse
+    public function destroy(Club $club, Net $net, NetCheckIn $checkIn): JsonResponse
     {
         $checkIn->delete();
 
@@ -103,9 +104,10 @@ class NetCheckInController extends Controller
 
         $prior = NetCheckIn::query()
             ->where('net_id', '!=', $net->id)
+            ->whereHas('net', fn ($q) => $q->where('club_id', $net->club_id))
             ->forCallsign($base)
             ->count();
-        $member = Member::firstWhere('callsign', $base);
+        $member = Member::where('club_id', $net->club_id)->firstWhere('callsign', $base);
 
         return [
             'id' => $checkIn->id,
@@ -125,7 +127,7 @@ class NetCheckInController extends Controller
                 'id' => $member->id,
                 'active' => $member->isActive(),
                 'type' => $member->membership_type,
-                'url' => route('members.show', $member),
+                'url' => route('members.show', ['club' => $net->club->slug, 'member' => $member]),
             ] : null,
         ];
     }
