@@ -24,6 +24,11 @@ final class NameFormatter
         return preg_replace_callback('/\b(Ii|Iii|Iv|Vi)\b/', fn ($m) => strtoupper($m[1]), $value);
     }
 
+    public static function isPunctuation(string $token): bool
+    {
+        return (bool) preg_match('/^[\p{P}\p{S}]+$/u', $token);
+    }
+
     public static function isSuffix(string $token): bool
     {
         return (bool) preg_match(self::SUFFIX, trim($token, " ,"));
@@ -37,7 +42,7 @@ final class NameFormatter
     {
         $tokens = array_values(array_filter(
             preg_split('/[\s,]+/', trim((string) $given)) ?: [],
-            fn ($t) => $t !== '' && ! self::isSuffix($t),
+            fn ($t) => $t !== '' && ! self::isPunctuation($t) && ! self::isSuffix($t),
         ));
         if ($tokens === []) {
             return null;
@@ -71,7 +76,7 @@ final class NameFormatter
         foreach (array_map('trim', explode(',', $name)) as $segment) {
             $kept = [];
             foreach (explode(' ', $segment) as $token) {
-                if ($token === '') {
+                if ($token === '' || self::isPunctuation($token)) {
                     continue;
                 }
                 self::isSuffix($token) ? $suffixes[] = rtrim($token, '.') : $kept[] = $token;

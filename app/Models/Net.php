@@ -29,7 +29,7 @@ class Net extends Model
 
     public function checkIns(): HasMany
     {
-        return $this->hasMany(NetCheckIn::class)->orderBy('checked_in_at');
+        return $this->hasMany(NetCheckIn::class)->orderBy('checked_in_at')->orderBy('id');
     }
 
     public function creator(): BelongsTo

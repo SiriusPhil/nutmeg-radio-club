@@ -12,6 +12,7 @@ class NameFormatterTest extends TestCase
     {
         return [
             'suffix after comma' => ['MICHAEL D ORAWSKY, JR', 'Michael', 'Orawsky Jr'],
+            'callook stray period' => ['MICHAEL D ORAWSKY, JR .', 'Michael', 'Orawsky Jr'],
             'suffix first' => ['JR MICHAEL D ORAWSKY', 'Michael', 'Orawsky Jr'],
             'last, first' => ['DOE, JOHN A', 'John', 'Doe'],
             'last, first, suffix' => ['SMITH, ROBERT, III', 'Robert', 'Smith III'],

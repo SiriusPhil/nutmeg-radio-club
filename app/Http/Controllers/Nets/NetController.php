@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Net;
 use App\Services\Callsign\CallsignLookup;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -126,6 +127,24 @@ class NetController extends Controller
             }
             fclose($out);
         }, $filename, ['Content-Type' => 'text/csv']);
+    }
+
+    /** Printable PDF report of a net, to send to whoever needs it. */
+    public function report(Request $request, Net $net)
+    {
+        $net->load('checkIns');
+        $rows = $net->checkIns->map(fn ($c) => NetCheckInController::present($c, $net));
+
+        $pdf = Pdf::loadView('nets.report', [
+            'net' => $net,
+            'rows' => $rows,
+            'firstTimers' => $rows->where('first_time', true)->count(),
+            'generatedBy' => $request->user(),
+        ])->setPaper('letter');
+
+        $filename = sprintf('%s Net Report %s.pdf', config('gbarc.club_short'), $net->net_date->toDateString());
+
+        return $request->boolean('download') ? $pdf->download($filename) : $pdf->stream($filename);
     }
 
     private function validated(Request $request, CallsignLookup $lookup): array

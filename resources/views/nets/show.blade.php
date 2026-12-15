@@ -1,7 +1,8 @@
 @php
     $canEdit = auth()->user()->can('run-nets');
     $config = [
-        'canEdit' => $canEdit && $net->isOpen(),
+        'canEdit' => $canEdit,
+        'canLog' => $canEdit && $net->isOpen(),
         'isOpen' => $net->isOpen(),
         'checkIns' => $checkIns,
         'urls' => [
@@ -13,8 +14,8 @@
 @endphp
 <x-layouts.app :title="$net->name">
 <div x-data="netLogger(@js($config))"
-     @keydown.window.ctrl.enter.prevent="canEdit && acknowledgeAll()"
-     @keydown.window.meta.enter.prevent="canEdit && acknowledgeAll()">
+     @keydown.window.ctrl.enter.prevent="canLog && acknowledgeAll()"
+     @keydown.window.meta.enter.prevent="canLog && acknowledgeAll()">
 
     {{-- Header --}}
     <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
@@ -42,7 +43,8 @@
             </div>
         </div>
         <div class="flex flex-wrap gap-2">
-            <a href="{{ route('nets.export', $net) }}" class="btn-ghost"><x-icon name="download" class="size-4" /> CSV</a>
+            <a href="{{ route('nets.report', $net) }}" target="_blank" class="btn-ghost"><x-icon name="download" class="size-4" /> PDF report</a>
+            <a href="{{ route('nets.export', $net) }}" class="btn-ghost">CSV</a>
             @if ($canEdit)
                 <a href="{{ route('nets.edit', $net) }}" class="btn-ghost"><x-icon name="pencil" class="size-4" /> Edit</a>
                 @if ($net->isOpen())
@@ -55,7 +57,7 @@
     </div>
 
     {{-- Live logger --}}
-    @if ($config['canEdit'])
+    @if ($config['canLog'])
         <div class="grid gap-6 lg:grid-cols-5">
             <section class="rounded-2xl bg-ink-950 p-6 text-white shadow-xl lg:col-span-3">
                 <label for="call" class="text-xs font-semibold uppercase tracking-widest text-ink-400">Next check-in</label>
@@ -140,39 +142,62 @@
                         <th class="th hidden md:table-cell">Location</th>
                         <th class="th hidden lg:table-cell">Remarks</th>
                         <th class="th w-24 text-center">Ack'd</th>
-                        <th class="th w-10" x-show="canEdit"></th>
+                        <th class="th w-16" x-show="canEdit"></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-ink-100">
                     <template x-for="(entry, i) in checkIns" :key="entry.id">
-                        <tr class="transition-colors duration-700" :class="{ 'bg-signal-50': highlightId === entry.id, 'bg-red-50': entry.state === 'error', 'opacity-60': entry.state === 'saving' }">
+                        <tr class="group transition-colors duration-700" :class="{ 'bg-signal-50': highlightId === entry.id || editing?.id === entry.id, 'bg-red-50': entry.state === 'error', 'opacity-60': entry.state === 'saving' }">
                             <td class="td tabular-nums text-ink-400" x-text="i + 1"></td>
                             <td class="td tabular-nums text-ink-500" x-text="entry.time"></td>
-                            <td class="td">
-                                <span class="font-mono text-base font-bold text-ink-900" x-text="entry.callsign"></span>
-                                <template x-if="entry.first_time"><span class="badge ml-1 bg-signal-100 text-signal-700">First check-in</span></template>
-                                <template x-if="entry.prior_check_ins > 0"><span class="badge ml-1 bg-ink-100 text-ink-500" x-text="`${entry.prior_check_ins} before`"></span></template>
-                            </td>
-                            <td class="td">
-                                <template x-if="editing?.id === entry.id && editing.field === 'name'">
-                                    <input :id="`edit-${entry.id}-name`" class="input py-1" x-model="editing.value" @keydown.enter.prevent="saveEdit(entry)" @keydown.escape="editing = null" @blur="saveEdit(entry)">
-                                </template>
-                                <template x-if="!(editing?.id === entry.id && editing.field === 'name')">
-                                    <button type="button" class="group text-left" @click="startEdit(entry, 'name')" :class="canEdit ? 'cursor-text' : 'cursor-default'">
+
+                            {{-- Edit mode --}}
+                            <template x-if="editing?.id === entry.id">
+                                <td class="td" colspan="4" @keydown.enter.prevent="saveEdit(entry)" @keydown.escape.prevent="cancelEdit()">
+                                    <div class="grid gap-2 sm:grid-cols-[8rem_1fr_1fr_1.5fr]">
+                                        <input :id="`edit-${entry.id}-callsign`" x-model="editing.callsign" class="input py-1.5 font-mono font-bold uppercase" placeholder="Callsign" aria-label="Callsign">
+                                        <input :id="`edit-${entry.id}-name`" x-model="editing.name" class="input py-1.5" placeholder="Name" aria-label="Name">
+                                        <input :id="`edit-${entry.id}-location`" x-model="editing.location" class="input py-1.5" placeholder="Location" aria-label="Location">
+                                        <input :id="`edit-${entry.id}-remarks`" x-model="editing.remarks" class="input py-1.5" placeholder="Remarks" aria-label="Remarks">
+                                    </div>
+                                    <div class="mt-2 flex flex-wrap items-center gap-3 text-xs">
+                                        <button type="button" class="btn-primary px-3 py-1 text-xs" @click="saveEdit(entry)" :disabled="editing.saving">Save</button>
+                                        <button type="button" class="font-medium text-ink-500 hover:text-ink-700" @click="cancelEdit()">Cancel</button>
+                                        <span class="text-ink-400">Enter saves, Esc cancels. Changing the callsign looks the new one up and keeps position #<span x-text="i + 1"></span>.</span>
+                                        <span class="font-medium text-red-600" x-show="editing.error" x-text="editing.error"></span>
+                                    </div>
+                                </td>
+                            </template>
+
+                            {{-- Display mode --}}
+                            <template x-if="editing?.id !== entry.id">
+                                <td class="td">
+                                    <button type="button" class="text-left" @click="startEdit(entry, 'callsign')" :class="canEdit ? 'cursor-text' : 'cursor-default'">
+                                        <span class="font-mono text-base font-bold text-ink-900" x-text="entry.callsign"></span>
+                                    </button>
+                                    <template x-if="entry.first_time"><span class="badge ml-1 bg-signal-100 text-signal-700">First check-in</span></template>
+                                    <template x-if="entry.prior_check_ins > 0"><span class="badge ml-1 bg-ink-100 text-ink-500" x-text="`${entry.prior_check_ins} before`"></span></template>
+                                </td>
+                            </template>
+                            <template x-if="editing?.id !== entry.id">
+                                <td class="td">
+                                    <button type="button" class="text-left" @click="startEdit(entry, 'name')" :class="canEdit ? 'cursor-text' : 'cursor-default'">
                                         <span class="text-base font-semibold text-ink-900" x-text="entry.name || '—'"></span>
                                         <span class="block text-xs text-ink-400" x-show="entry.full_name && entry.full_name !== entry.name" x-text="entry.full_name"></span>
                                     </button>
-                                </template>
-                            </td>
-                            <td class="td hidden md:table-cell" x-text="entry.location || ''"></td>
-                            <td class="td hidden lg:table-cell">
-                                <template x-if="editing?.id === entry.id && editing.field === 'remarks'">
-                                    <input :id="`edit-${entry.id}-remarks`" class="input py-1" x-model="editing.value" @keydown.enter.prevent="saveEdit(entry)" @keydown.escape="editing = null" @blur="saveEdit(entry)">
-                                </template>
-                                <template x-if="!(editing?.id === entry.id && editing.field === 'remarks')">
-                                    <button type="button" class="text-left text-ink-500" @click="startEdit(entry, 'remarks')" x-text="entry.remarks || (canEdit ? 'add note' : '')" :class="entry.remarks ? '' : 'text-ink-300 text-xs'"></button>
-                                </template>
-                            </td>
+                                </td>
+                            </template>
+                            <template x-if="editing?.id !== entry.id">
+                                <td class="td hidden md:table-cell">
+                                    <button type="button" class="text-left" @click="startEdit(entry, 'location')" :class="canEdit ? 'cursor-text' : 'cursor-default'" x-text="entry.location || ''"></button>
+                                </td>
+                            </template>
+                            <template x-if="editing?.id !== entry.id">
+                                <td class="td hidden lg:table-cell">
+                                    <button type="button" class="text-left" @click="startEdit(entry, 'remarks')" x-text="entry.remarks || (canEdit ? 'add note' : '')" :class="entry.remarks ? 'text-ink-500' : 'text-ink-300 text-xs'"></button>
+                                </td>
+                            </template>
+
                             <td class="td text-center">
                                 <template x-if="entry.state === 'error'">
                                     <button class="text-xs font-semibold text-red-600" @click="retry(entry)">Retry</button>
@@ -185,8 +210,9 @@
                                     </button>
                                 </template>
                             </td>
-                            <td class="td" x-show="canEdit">
-                                <button type="button" class="text-ink-300 hover:text-red-600" @click="remove(entry)" title="Remove"><x-icon name="trash" class="size-4" /></button>
+                            <td class="td whitespace-nowrap text-right" x-show="canEdit">
+                                <button type="button" class="text-ink-300 hover:text-signal-600" @click="startEdit(entry, 'callsign')" title="Edit" x-show="editing?.id !== entry.id && entry.state === 'saved'"><x-icon name="pencil" class="size-4" /></button>
+                                <button type="button" class="ml-2 text-ink-300 hover:text-red-600" @click="remove(entry)" title="Remove"><x-icon name="trash" class="size-4" /></button>
                             </td>
                         </tr>
                     </template>

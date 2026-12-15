@@ -14,6 +14,7 @@ Route::middleware('can:view-nets')->group(function () {
     Route::get('/nets/create', [NetController::class, 'create'])->middleware('can:run-nets')->name('nets.create');
     Route::get('/nets/{net}', [NetController::class, 'show'])->name('nets.show');
     Route::get('/nets/{net}/export', [NetController::class, 'export'])->name('nets.export');
+    Route::get('/nets/{net}/report', [NetController::class, 'report'])->name('nets.report');
 
     Route::middleware('can:run-nets')->group(function () {
         Route::post('/nets', [NetController::class, 'store'])->name('nets.store');

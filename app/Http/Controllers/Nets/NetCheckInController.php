@@ -39,19 +39,45 @@ class NetCheckInController extends Controller
         return response()->json(['duplicate' => false] + self::present($checkIn, $net, $record), 201);
     }
 
-    public function update(Request $request, Net $net, NetCheckIn $checkIn): JsonResponse
+    public function update(Request $request, Net $net, NetCheckIn $checkIn, CallsignLookup $lookup): JsonResponse
     {
         $data = $request->validate([
+            'callsign' => ['sometimes', 'required', 'string', 'max:16'],
             'name' => ['sometimes', 'nullable', 'string', 'max:120'],
             'location' => ['sometimes', 'nullable', 'string', 'max:120'],
             'remarks' => ['sometimes', 'nullable', 'string', 'max:500'],
             'acknowledged' => ['sometimes', 'boolean'],
         ]);
 
+        $nameTyped = array_key_exists('name', $data) && filled($data['name']) && $data['name'] !== $checkIn->name;
+
+        // Correcting a mis-typed callsign: look the new one up, keep the position.
+        if (array_key_exists('callsign', $data)) {
+            $call = CallsignLookup::normalize($data['callsign']);
+            if (! CallsignLookup::isValid($call)) {
+                return response()->json(['message' => "\"{$call}\" doesn't look like a valid callsign."], 422);
+            }
+            if ($net->checkIns()->where('callsign', $call)->whereKeyNot($checkIn->id)->exists()) {
+                return response()->json(['message' => "{$call} is already checked in to this net."], 422);
+            }
+            $data['callsign'] = $call;
+
+            if ($call !== $checkIn->callsign) {
+                $record = $lookup->find($call);
+                // Use the looked-up name/location unless new ones were typed too.
+                if (! $nameTyped) {
+                    $data['name'] = $record->spokenName();
+                }
+                if (! array_key_exists('location', $data) || $data['location'] === $checkIn->location) {
+                    $data['location'] = $record->location();
+                }
+            }
+        }
+
         $checkIn->update($data);
 
         // A name typed by net control is how this person goes by: remember it.
-        if (array_key_exists('name', $data) && filled($data['name'])) {
+        if ($nameTyped) {
             Callsign::updateOrCreate(
                 ['callsign' => CallsignLookup::baseCall($checkIn->callsign)],
                 ['preferred_name' => $data['name']],

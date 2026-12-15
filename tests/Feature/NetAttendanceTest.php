@@ -94,6 +94,45 @@ class NetAttendanceTest extends TestCase
         $this->assertSame('Janie', Callsign::firstWhere('callsign', 'KC1ABC')->spokenName());
     }
 
+    public function test_callsign_can_be_corrected_keeping_position(): void
+    {
+        $net = $this->makeNet();
+        $first = $this->actingAs($this->nc)->postJson("/nets/{$net->id}/check-ins", ['callsign' => 'KC1ABD'])->json('id');
+        $this->actingAs($this->nc)->postJson("/nets/{$net->id}/check-ins", ['callsign' => 'W1XYZ']);
+
+        $this->actingAs($this->nc)
+            ->patchJson("/nets/{$net->id}/check-ins/{$first}", ['callsign' => 'kc1abc', 'remarks' => 'mobile'])
+            ->assertOk()->assertJson(['callsign' => 'KC1ABC', 'name' => 'Jane', 'remarks' => 'mobile']);
+
+        $this->assertSame(['KC1ABC', 'W1XYZ'], $net->checkIns()->pluck('callsign')->all());
+
+        // Can't change it to a call that's already in the net.
+        $this->actingAs($this->nc)
+            ->patchJson("/nets/{$net->id}/check-ins/{$first}", ['callsign' => 'W1XYZ'])
+            ->assertStatus(422);
+    }
+
+    public function test_entries_on_closed_net_can_still_be_corrected(): void
+    {
+        $net = $this->makeNet();
+        $id = $this->actingAs($this->nc)->postJson("/nets/{$net->id}/check-ins", ['callsign' => 'KC1ABC'])->json('id');
+        $this->actingAs($this->nc)->post("/nets/{$net->id}/close");
+
+        $this->actingAs($this->nc)->patchJson("/nets/{$net->id}/check-ins/{$id}", ['location' => 'Easton, CT'])
+            ->assertOk()->assertJson(['location' => 'Easton, CT']);
+    }
+
+    public function test_pdf_report(): void
+    {
+        $net = $this->makeNet(['notes' => 'Quiet night.']);
+        $net->checkIns()->create(['callsign' => 'KC1ABC', 'name' => 'Jane', 'checked_in_at' => now()]);
+
+        $response = $this->actingAs($this->nc)->get("/nets/{$net->id}/report?download=1")->assertOk();
+        $this->assertSame('application/pdf', $response->headers->get('Content-Type'));
+        $this->assertStringStartsWith('%PDF', $response->getContent());
+        $this->assertStringContainsString('GBARC Net Report 2026-12-15.pdf', $response->headers->get('Content-Disposition'));
+    }
+
     public function test_check_in_cannot_be_edited_through_another_net(): void
     {
         $a = $this->makeNet();

@@ -17,6 +17,7 @@ export default function netLogger(config) {
     return {
         urls: config.urls,
         canEdit: config.canEdit,
+        canLog: config.canLog,
         isOpen: config.isOpen,
         checkIns: config.checkIns.map((c) => ({ ...c, state: 'saved' })),
         call: '',
@@ -27,7 +28,7 @@ export default function netLogger(config) {
         notice: null,
         noticeTimer: null,
         highlightId: null,
-        editing: null, // { id, field, value }
+        editing: null, // { id, callsign, name, location, remarks }
         tempId: 0,
 
         init() {
@@ -180,20 +181,48 @@ export default function netLogger(config) {
             this.$refs.call?.focus();
         },
 
-        startEdit(entry, field) {
+        startEdit(entry, field = 'callsign') {
             if (!this.canEdit || entry.state !== 'saved') return;
-            this.editing = { id: entry.id, field, value: entry[field] ?? '' };
+            this.editing = {
+                id: entry.id,
+                callsign: entry.callsign,
+                name: entry.name ?? '',
+                location: entry.location ?? '',
+                remarks: entry.remarks ?? '',
+                saving: false,
+                error: null,
+            };
             this.$nextTick(() => document.getElementById(`edit-${entry.id}-${field}`)?.select());
         },
 
-        async saveEdit(entry) {
-            if (!this.editing || this.editing.id !== entry.id) return;
-            const { field, value } = this.editing;
+        cancelEdit() {
             this.editing = null;
-            if ((entry[field] ?? '') === value) return;
-            entry[field] = value;
-            await this.patch(entry, { [field]: value });
-            if (field === 'name') this.previewCache.delete(baseCall(entry.callsign));
+            if (this.canLog) this.$refs.call?.focus();
+        },
+
+        async saveEdit(entry) {
+            const e = this.editing;
+            if (!e || e.id !== entry.id || e.saving) return;
+            const body = {};
+            const call = e.callsign.toUpperCase().replace(/[^A-Z0-9/]/g, '');
+            if (call !== entry.callsign) body.callsign = call;
+            for (const f of ['name', 'location', 'remarks']) {
+                if ((entry[f] ?? '') !== e[f]) body[f] = e[f];
+            }
+            if (!Object.keys(body).length) return this.cancelEdit();
+
+            e.saving = true;
+            const res = await this.send('PATCH', this.urls.item.replace('__ID__', entry.id), body);
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                e.saving = false;
+                e.error = data.message || 'Could not save that change.';
+                return;
+            }
+            Object.assign(entry, data, { state: 'saved' });
+            this.previewCache.clear();
+            this.highlight(entry.id);
+            this.cancelEdit();
         },
 
         async remove(entry) {
