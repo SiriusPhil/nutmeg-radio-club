@@ -1,0 +1,76 @@
+# GBARC Control Panel
+
+Members' control panel for the **Greater Bridgeport Amateur Radio Club**.
+Laravel 13 · MySQL/MariaDB · Tailwind CSS · Alpine.js · Laravel Fortify.
+
+## Club apps (modules)
+
+| Module | What it does |
+| --- | --- |
+| **Net Attendance** | Log nets (date, time, sponsor, net control, frequency, mode, repeater) and check-ins. Type a callsign, press **Tab** or **Enter**: the station is logged and its operator's name appears at once. |
+
+Add another app by adding an entry under `modules` in `config/gbarc.php` and a
+route file in `routes/modules/<key>.php` (it is picked up automatically with
+login, 2FA and active-account checks applied).
+
+## Running a net
+
+1. **Start a net**: details are pre-filled from your last net.
+2. In **Next check-in**, type a callsign. The name shows as you type.
+3. Press **Tab** (or **Enter**) to log it; the box clears for the next station.
+4. The **To acknowledge** list holds everyone you haven't read back yet. Read
+   them back ("KC1ABC Jane, W1XYZ Robert…"), then press **All acknowledged**
+   (or **Ctrl/⌘ + Enter**). Click a single row to acknowledge just that one.
+5. Click a name to correct it (e.g. "goes by Bob"). The app remembers it for
+   every future net.
+6. **Close net** when done. **CSV** exports the log.
+
+## Callsign lookups
+
+Looked up in this order, then cached in the `callsigns` table (90 days by
+default), so regulars resolve instantly with no network call:
+
+1. **QRZ.com XML** (needs a QRZ XML Logbook Data subscription): set
+   `QRZ_USERNAME` / `QRZ_PASSWORD` in `.env`.
+2. **callook.info**: free, US (FCC) licences only, no key.
+
+Portable/mobile suffixes are handled (`W1ABC/M`, `VE3/W1ABC`).
+
+## Security
+
+- No public sign-up: an admin creates accounts (Users page).
+- Roles: **Administrator**, **Net Control**, **Viewer**.
+- Two-factor sign-in (authenticator app + recovery codes); required for admins
+  by default (`GBARC_REQUIRE_2FA_ROLES`).
+- Sign-in rate limits (5/min per email+IP, 20/min per IP), strong password
+  rules (breached-password check in production), encrypted sessions,
+  security headers, deactivation that ends active sessions.
+- **Security log** of sign-ins, failures, lockouts, 2FA and account/net changes.
+
+## Local setup (Laravel Herd)
+
+```bash
+cd ~/Sites/gbarc
+cp .env.example .env          # then edit DB_* and QRZ_* values
+php artisan key:generate
+mysql -u root -e "CREATE DATABASE gbarc CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+php artisan migrate
+php artisan gbarc:create-admin   # you type your own password
+herd secure gbarc                # HTTPS, needed for the secure session cookie
+open https://gbarc.test
+```
+
+Front-end assets are pre-built in `public/build`. To change styles, run
+`npm install && npm run dev`.
+
+## Tests
+
+```bash
+php artisan test
+```
+
+## Production checklist (later)
+
+`APP_ENV=production`, `APP_DEBUG=false`, real HTTPS, a real mail driver for
+password resets, `php artisan config:cache route:cache view:cache`, database
+backups, and a non-root MySQL user with a strong password.

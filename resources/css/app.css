@@ -1,0 +1,84 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../views';
+@source '../js';
+
+@theme {
+    --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+
+    /* GBARC palette: deep "night sky" navy with a signal-amber accent */
+    --color-ink-50: #f4f6fb;
+    --color-ink-100: #e8ecf5;
+    --color-ink-200: #cfd7e8;
+    --color-ink-300: #a8b6d3;
+    --color-ink-400: #7a8db6;
+    --color-ink-500: #566b98;
+    --color-ink-600: #42547d;
+    --color-ink-700: #364465;
+    --color-ink-800: #1f2a44;
+    --color-ink-900: #141c31;
+    --color-ink-950: #0b1120;
+
+    --color-signal-50: #fff8eb;
+    --color-signal-100: #feeac7;
+    --color-signal-200: #fdd38a;
+    --color-signal-300: #fcb54d;
+    --color-signal-400: #fb9b24;
+    --color-signal-500: #f5790b;
+    --color-signal-600: #d95606;
+    --color-signal-700: #b43909;
+    --color-signal-800: #922c0e;
+    --color-signal-900: #78260f;
+}
+
+@layer base {
+    [x-cloak] { display: none !important; }
+    body { @apply bg-ink-50 text-ink-900 antialiased; }
+}
+
+@utility card {
+    @apply rounded-2xl bg-white shadow-sm ring-1 ring-ink-900/5;
+}
+
+@utility btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
+}
+
+@utility btn-primary {
+    @apply btn bg-signal-500 text-white shadow-sm hover:bg-signal-600 focus-visible:ring-signal-500;
+}
+
+@utility btn-dark {
+    @apply btn bg-ink-900 text-white hover:bg-ink-800 focus-visible:ring-ink-700;
+}
+
+@utility btn-ghost {
+    @apply btn text-ink-700 ring-1 ring-inset ring-ink-200 bg-white hover:bg-ink-50 focus-visible:ring-ink-400;
+}
+
+@utility btn-danger {
+    @apply btn bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-500;
+}
+
+@utility input {
+    @apply block w-full rounded-lg border-0 bg-white px-3 py-2 text-ink-900 shadow-sm ring-1 ring-inset ring-ink-200 placeholder:text-ink-300 focus:ring-2 focus:ring-inset focus:ring-signal-500 sm:text-sm;
+}
+
+@utility label {
+    @apply block text-sm font-medium text-ink-700 mb-1;
+}
+
+@utility badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium;
+}
+
+@utility th {
+    @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-ink-400;
+}
+
+@utility td {
+    @apply px-4 py-3 text-sm text-ink-700;
+}
