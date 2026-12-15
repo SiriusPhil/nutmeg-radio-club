@@ -55,28 +55,9 @@ class CallookProvider implements LookupProvider
         );
     }
 
-    /** Handles "JOHN A DOE" and "DOE, JOHN A". Club calls keep their full name. */
     private function splitName(string $name): array
     {
-        $name = trim($name);
-        if ($name === '') {
-            return [null, null];
-        }
-        if (str_contains($name, ',')) {
-            [$last, $rest] = array_map('trim', explode(',', $name, 2));
-
-            return [NameFormatter::firstWord(NameFormatter::title($rest)), NameFormatter::title($last)];
-        }
-        $parts = preg_split('/\s+/', $name);
-        if (count($parts) === 1) {
-            return [NameFormatter::title($parts[0]), null];
-        }
-        $last = array_pop($parts);
-        if (preg_match('/^(JR|SR|II|III|IV)\.?$/i', $last) && count($parts) > 1) {
-            $last = array_pop($parts).' '.$last;
-        }
-
-        return [NameFormatter::title($parts[0]), NameFormatter::title($last)];
+        return NameFormatter::splitFull($name);
     }
 
     private function splitCityState(string $line): array

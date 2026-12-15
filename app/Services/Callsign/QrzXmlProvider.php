@@ -48,12 +48,17 @@ class QrzXmlProvider implements LookupProvider
         }
 
         $c = $xml->Callsign;
-        $first = NameFormatter::title((string) $c->fname);
+        // QRZ's fname can hold middle initials or a suffix ("Jr Michael D").
+        $last = NameFormatter::title(trim((string) $c->name));
+        $suffixes = array_filter(preg_split('/[\s,]+/', (string) $c->fname) ?: [], fn ($t) => NameFormatter::isSuffix($t));
+        if ($last && $suffixes && ! preg_match('/\b(Jr|Sr|I{2,3}|IV)\b/i', $last)) {
+            $last .= ' '.NameFormatter::title(implode(' ', array_map(fn ($t) => rtrim($t, '.,'), $suffixes)));
+        }
 
         return new LookupResult(
             callsign: strtoupper((string) $c->call ?: $callsign),
-            firstName: NameFormatter::firstWord($first),
-            lastName: NameFormatter::title((string) $c->name),
+            firstName: NameFormatter::spokenFirst((string) $c->fname),
+            lastName: $last,
             nickname: NameFormatter::title((string) $c->nickname),
             city: NameFormatter::title((string) $c->addr2),
             state: ((string) $c->state) ?: null,

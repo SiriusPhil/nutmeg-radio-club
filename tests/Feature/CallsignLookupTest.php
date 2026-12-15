@@ -82,6 +82,37 @@ class CallsignLookupTest extends TestCase
         $this->assertSame('Bridgeport, CT', $record->location());
     }
 
+    public function test_suffix_is_not_used_as_first_name(): void
+    {
+        config(['services.qrz.username' => null]);
+        Http::fake(['callook.info/*' => Http::response([
+            'status' => 'VALID', 'name' => 'MICHAEL D ORAWSKY, JR',
+            'address' => ['line2' => 'NEWTOWN, CT 06470'], 'current' => ['operClass' => 'EXTRA'],
+        ])]);
+
+        $record = app(CallsignLookup::class)->find('N1OK');
+
+        $this->assertSame('Michael', $record->spokenName());
+        $this->assertSame('Michael Orawsky Jr', $record->fullName());
+    }
+
+    public function test_qrz_fname_with_suffix_and_initial(): void
+    {
+        config(['services.qrz.username' => 'u', 'services.qrz.password' => 'p']);
+        Http::fake(['xmldata.qrz.com/*' => function ($request) {
+            if (str_contains($request->url(), 'username=')) {
+                return Http::response($this->qrzXml('<Session><Key>k</Key></Session>'));
+            }
+
+            return Http::response($this->qrzXml('<Callsign><call>N1OK</call><fname>Jr Michael D</fname><name>Orawsky</name></Callsign><Session><Key>k</Key></Session>'));
+        }]);
+
+        $record = app(CallsignLookup::class)->find('N1OK');
+
+        $this->assertSame('Michael', $record->spokenName());
+        $this->assertSame('Michael Orawsky Jr', $record->fullName());
+    }
+
     public function test_skips_qrz_without_credentials(): void
     {
         config(['services.qrz.username' => null, 'services.qrz.password' => null]);
