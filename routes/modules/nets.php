@@ -28,6 +28,8 @@ Route::group([], function () {
             ->middleware('throttle:240,1')->name('nets.check-ins.store');
         Route::patch('/nets/{net}/check-ins/{checkIn}', [NetCheckInController::class, 'update'])
             ->name('nets.check-ins.update');
+        Route::post('/nets/{net}/check-ins/{checkIn}/refresh', [NetCheckInController::class, 'refresh'])
+            ->middleware('throttle:60,1')->name('nets.check-ins.refresh');
         Route::delete('/nets/{net}/check-ins/{checkIn}', [NetCheckInController::class, 'destroy'])
             ->name('nets.check-ins.destroy');
     });

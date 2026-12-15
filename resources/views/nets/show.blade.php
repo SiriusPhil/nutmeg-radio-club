@@ -9,6 +9,7 @@
         'urls' => [
             'store' => route('nets.check-ins.store', $net),
             'item' => route('nets.check-ins.update', [$net, '__ID__']),
+            'refresh' => route('nets.check-ins.refresh', [$net, '__ID__']),
             'lookup' => route('callsigns.show', '__CALL__'),
             'memberQuick' => route('members.quick'),
         ],
@@ -222,6 +223,7 @@
                             </td>
                             <td class="td whitespace-nowrap text-right" x-show="canEdit">
                                 <button type="button" class="text-ink-300 hover:text-signal-600" @click="startEdit(entry, 'callsign')" title="Edit" x-show="editing?.id !== entry.id && entry.state === 'saved'"><x-icon name="pencil" class="size-4" /></button>
+                                <button type="button" class="ml-2 text-ink-300 hover:text-signal-600 disabled:animate-spin" @click="refreshLookup(entry)" :disabled="entry.refreshing" title="Look up again (replace name and location)" x-show="editing?.id !== entry.id && entry.state === 'saved'"><x-icon name="refresh" class="size-4" /></button>
                                 <button type="button" class="ml-2 text-ink-300 hover:text-red-600" @click="remove(entry)" title="Remove"><x-icon name="trash" class="size-4" /></button>
                             </td>
                         </tr>

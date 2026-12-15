@@ -226,6 +226,22 @@ export default function netLogger(config) {
             this.cancelEdit();
         },
 
+        async refreshLookup(entry) {
+            if (!this.canEdit || entry.refreshing) return;
+            entry.refreshing = true;
+            const res = await this.send('POST', this.urls.refresh.replace('__ID__', entry.id));
+            const data = await res.json().catch(() => ({}));
+            entry.refreshing = false;
+            if (!res.ok) {
+                this.flash(data.message || 'Could not look that call up again.', 'error');
+                return;
+            }
+            Object.assign(entry, data, { state: 'saved' });
+            this.previewCache.clear();
+            this.highlight(entry.id);
+            this.flash(data.found ? `${entry.callsign} looked up again.` : `${entry.callsign} wasn't found in QRZ or callook.`, data.found ? 'info' : 'error');
+        },
+
         async addMember(entry) {
             const res = await this.send('POST', this.urls.memberQuick, { callsign: entry.callsign });
             const data = await res.json().catch(() => ({}));

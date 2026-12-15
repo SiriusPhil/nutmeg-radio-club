@@ -117,6 +117,50 @@ class NetAttendanceTest extends TestCase
             ->assertStatus(422);
     }
 
+    public function test_correcting_a_callsign_replaces_all_looked_up_data(): void
+    {
+        $net = $this->makeNet();
+        // The right call has bad data cached; a correction must not trust it.
+        \App\Models\Callsign::create(['callsign' => 'KC1ABC', 'first_name' => 'Wrong', 'state' => 'ZZ', 'found' => true, 'looked_up_at' => now()]);
+        $id = $this->actingAs($this->nc)->postJson("/clubs/gbarc/nets/{$net->id}/check-ins", ['callsign' => 'KC1ABD'])->json('id');
+
+        // Net control typed a name while the call was still wrong.
+        $this->actingAs($this->nc)->patchJson("/clubs/gbarc/nets/{$net->id}/check-ins/{$id}", ['name' => 'Bob'])->assertOk();
+        $this->assertSame('Bob', \App\Models\Callsign::firstWhere('callsign', 'KC1ABD')->preferred_name);
+
+        $this->actingAs($this->nc)
+            ->patchJson("/clubs/gbarc/nets/{$net->id}/check-ins/{$id}", ['callsign' => 'KC1ABC', 'name' => 'Bob', 'location' => 'Fairfield, CT'])
+            ->assertOk()->assertJson(['callsign' => 'KC1ABC', 'name' => 'Jane', 'full_name' => 'Jane Doe', 'location' => 'Fairfield, CT', 'found' => true]);
+
+        // The name typed against the wrong call doesn't stick to that station.
+        $this->assertNull(\App\Models\Callsign::firstWhere('callsign', 'KC1ABD')->preferred_name);
+    }
+
+    public function test_refresh_looks_a_check_in_up_again(): void
+    {
+        $net = $this->makeNet();
+        \App\Models\Callsign::create(['callsign' => 'W1XYZ', 'first_name' => 'Bogus', 'preferred_name' => 'Typo', 'found' => true, 'looked_up_at' => now()]);
+        $id = $this->actingAs($this->nc)->postJson("/clubs/gbarc/nets/{$net->id}/check-ins", ['callsign' => 'W1XYZ'])
+            ->assertJson(['name' => 'Typo'])->json('id');
+        $this->actingAs($this->nc)->patchJson("/clubs/gbarc/nets/{$net->id}/check-ins/{$id}", ['remarks' => 'portable'])->assertOk();
+
+        $this->actingAs($this->nc)
+            ->postJson("/clubs/gbarc/nets/{$net->id}/check-ins/{$id}/refresh")
+            ->assertOk()->assertJson(['id' => $id, 'name' => 'Jane', 'location' => 'Fairfield, CT', 'remarks' => 'portable']);
+
+        $this->assertNull(\App\Models\Callsign::firstWhere('callsign', 'W1XYZ')->preferred_name);
+        $this->assertSame(1, $net->checkIns()->count());
+    }
+
+    public function test_viewer_cannot_refresh_a_check_in(): void
+    {
+        $net = $this->makeNet();
+        $id = $this->actingAs($this->nc)->postJson("/clubs/gbarc/nets/{$net->id}/check-ins", ['callsign' => 'W1XYZ'])->json('id');
+        $viewer = \App\Models\User::factory()->inClub($this->club ?? \App\Models\Club::firstWhere('slug', 'gbarc'), 'viewer')->create();
+
+        $this->actingAs($viewer)->postJson("/clubs/gbarc/nets/{$net->id}/check-ins/{$id}/refresh")->assertForbidden();
+    }
+
     public function test_entries_on_closed_net_can_still_be_corrected(): void
     {
         $net = $this->makeNet();

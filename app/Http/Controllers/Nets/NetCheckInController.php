@@ -65,7 +65,9 @@ class NetCheckInController extends Controller
             $data['callsign'] = $call;
 
             if ($call !== $checkIn->callsign) {
-                $record = $lookup->find($call);
+                $this->forgetNameFromWrongCall($checkIn);
+                // A correction deserves fresh data, not whatever was cached.
+                $record = $lookup->find($call, refresh: true);
                 // Use the looked-up name/location unless new ones were typed too.
                 if (! $nameTyped) {
                     $data['name'] = $record->spokenName();
@@ -87,6 +89,45 @@ class NetCheckInController extends Controller
         }
 
         return response()->json(self::present($checkIn->fresh(), $net));
+    }
+
+    /**
+     * Look this check-in up again from QRZ / callook and replace the name and
+     * location it recorded. Forgets any nickname saved for the call, so the
+     * station's real first name comes back.
+     */
+    public function refresh(Club $club, Net $net, NetCheckIn $checkIn, CallsignLookup $lookup): JsonResponse
+    {
+        $base = CallsignLookup::baseCall($checkIn->callsign);
+        Callsign::where('callsign', $base)->update(['preferred_name' => null]);
+
+        $record = $lookup->find($checkIn->callsign, refresh: true);
+
+        $checkIn->update([
+            'name' => $record->spokenName(),
+            'location' => $record->location(),
+        ]);
+
+        return response()->json(self::present($checkIn->fresh(), $net, $record));
+    }
+
+    /**
+     * When the callsign on a check-in was wrong, a name typed against it was
+     * saved as that other station's nickname. Undo that, unless the other
+     * station has really checked in elsewhere under that name.
+     */
+    private function forgetNameFromWrongCall(NetCheckIn $checkIn): void
+    {
+        $oldBase = CallsignLookup::baseCall($checkIn->callsign);
+        $cached = Callsign::firstWhere('callsign', $oldBase);
+        if (! $cached?->preferred_name || $cached->preferred_name !== $checkIn->name) {
+            return;
+        }
+        $usedElsewhere = NetCheckIn::query()->forCallsign($oldBase)
+            ->whereKeyNot($checkIn->id)->where('name', $cached->preferred_name)->exists();
+        if (! $usedElsewhere) {
+            $cached->update(['preferred_name' => null]);
+        }
     }
 
     public function destroy(Club $club, Net $net, NetCheckIn $checkIn): JsonResponse
