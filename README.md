@@ -52,7 +52,7 @@ Portable/mobile suffixes are handled (`W1ABC/M`, `VE3/W1ABC`).
 - No public sign-up: an admin creates accounts (Users page).
 - Roles: **Administrator**, **Net Control**, **Viewer**.
 - Two-factor sign-in (authenticator app + recovery codes); required for admins
-  by default (`GBARC_REQUIRE_2FA_ROLES`).
+  by default (`REQUIRE_2FA_ROLES`).
 - Sign-in rate limits (5/min per email+IP, 20/min per IP), strong password
   rules (breached-password check in production), encrypted sessions,
   security headers, deactivation that ends active sessions.
@@ -61,14 +61,14 @@ Portable/mobile suffixes are handled (`W1ABC/M`, `VE3/W1ABC`).
 ## Local setup (Laravel Herd)
 
 ```bash
-cd ~/Sites/gbarc   # (folder name kept from the first version)
+cd ~/Sites/nutmeg-radio-club
 cp .env.example .env          # then edit DB_* and QRZ_* values
 php artisan key:generate
 mysql -u root -e "CREATE DATABASE gbarc CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 php artisan migrate
 php artisan nutmeg:create-admin  # platform admin; you type your own password
-herd secure gbarc                # HTTPS, needed for the secure session cookie
-open https://gbarc.test
+herd link nutmeg-radio-club && herd secure nutmeg-radio-club   # HTTPS, needed for the secure session cookie
+open https://nutmeg-radio-club.test
 ```
 
 Front-end assets are pre-built in `public/build`. To change styles, run
