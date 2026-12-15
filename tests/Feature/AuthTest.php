@@ -28,7 +28,7 @@ class AuthTest extends TestCase
 
         $this->post('/login', ['email' => 'NC@example.com', 'password' => 'password'])
             ->assertRedirect('/dashboard');
-        $this->get('/dashboard')->assertRedirect('/clubs/gbarc');
+        $this->get('/dashboard')->assertOk()->assertSee('Greater Bridgeport Amateur Radio Club');
 
         $this->assertAuthenticatedAs($user);
         $this->assertNotNull($user->fresh()->last_login_at);
@@ -77,7 +77,7 @@ class AuthTest extends TestCase
     {
         $admin = User::factory()->admin()->withTwoFactor()->create();
 
-        $this->actingAs($admin)->get('/dashboard')->assertOk()->assertSee('Clubs on the platform')->assertSee('Greater Bridgeport Amateur Radio Club');
+        $this->actingAs($admin)->get('/dashboard')->assertOk()->assertSee('My clubs')->assertSee('Greater Bridgeport Amateur Radio Club');
         $this->actingAs($admin)->get('/clubs/gbarc')->assertOk()->assertSee('Recent nets');
     }
 

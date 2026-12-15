@@ -1,6 +1,6 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-ChOF6JVD.css",
+    "file": "assets/app-BbnbC24-.css",
     "name": "app",
     "names": [
       "app.css"
@@ -9,9 +9,32 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-CwtVMcV3.js",
+    "file": "assets/app-BVYWKEI9.js",
     "name": "app",
     "src": "resources/js/app.js",
-    "isEntry": true
+    "isEntry": true,
+    "dynamicImports": [
+      "resources/js/editor.js",
+      "resources/js/calendar.js",
+      "resources/js/dashboard.js"
+    ]
+  },
+  "resources/js/calendar.js": {
+    "file": "assets/calendar-BeJ-Y5qt.js",
+    "name": "calendar",
+    "src": "resources/js/calendar.js",
+    "isDynamicEntry": true
+  },
+  "resources/js/dashboard.js": {
+    "file": "assets/dashboard-vGSqKzpj.js",
+    "name": "dashboard",
+    "src": "resources/js/dashboard.js",
+    "isDynamicEntry": true
+  },
+  "resources/js/editor.js": {
+    "file": "assets/editor-BjLp28-p.js",
+    "name": "editor",
+    "src": "resources/js/editor.js",
+    "isDynamicEntry": true
   }
 }

@@ -61,7 +61,7 @@
             @if ($club)
                 <div class="space-y-1">
                     <a href="{{ route('club.dashboard') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium {{ $nav('club.dashboard') }}">
-                        <x-icon name="home" /> Club home
+                        <x-icon name="flag" /> Club home
                     </a>
                     @foreach ($modules as $module)
                         <a href="{{ route($module['route']) }}" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium {{ $nav($module['active']) }}">
@@ -80,7 +80,13 @@
                 <div class="px-3 pb-2 text-[11px] font-semibold uppercase tracking-widest text-ink-500">{{ config('platform.short_name') }}</div>
                 <div class="space-y-1">
                     <a href="{{ route('dashboard') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium {{ $nav('dashboard') }}">
-                        <x-icon name="radio" /> My clubs
+                        <x-icon name="home" /> Home
+                    </a>
+                    <a href="{{ route('posts.index') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium {{ $nav('posts.*') }}">
+                        <x-icon name="news" /> Posts
+                    </a>
+                    <a href="{{ route('events.index') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium {{ $nav(['events.*', 'calendar.*']) }}">
+                        <x-icon name="calendar" /> Calendar
                     </a>
                     @can('platform-admin')
                         <a href="{{ route('admin.clubs.index') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium {{ $nav('admin.clubs.*') }}">
@@ -102,7 +108,7 @@
                 <div class="grid size-9 place-items-center rounded-full bg-ink-700 text-sm font-semibold text-white">{{ $user->initials() }}</div>
                 <div class="min-w-0 flex-1">
                     <div class="truncate text-sm font-medium text-white">{{ $user->name }}</div>
-                    <div class="truncate text-xs text-ink-400">{{ $user->callsign ?? '' }}{{ $user->callsign && $role ? ' · ' : '' }}{{ $user->isSuperAdmin() ? 'Platform admin' : $role?->label() }}</div>
+                    <div class="truncate text-xs text-ink-400">{{ collect([$user->callsign, $user->isSuperAdmin() ? 'Platform admin' : $role?->label()])->filter()->implode(' · ') }}</div>
                 </div>
                 @if ($user->hasEnabledTwoFactorAuthentication())
                     <span title="Two-factor on" class="text-emerald-400"><x-icon name="shield" class="size-4" /></span>

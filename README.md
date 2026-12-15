@@ -66,6 +66,7 @@ cp .env.example .env          # then edit DB_* and QRZ_* values
 php artisan key:generate
 mysql -u root -e "CREATE DATABASE gbarc CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 php artisan migrate
+php artisan storage:link        # pictures in posts and events
 php artisan nutmeg:create-admin  # platform admin; you type your own password
 herd link nutmeg-radio-club && herd secure nutmeg-radio-club   # HTTPS, needed for the secure session cookie
 open https://nutmeg-radio-club.test

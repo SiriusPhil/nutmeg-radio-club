@@ -14,7 +14,7 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 
 #[Fillable(['name', 'callsign', 'email', 'password', 'is_active'])]
-#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
+#[Hidden(['password', 'remember_token', 'calendar_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -63,7 +63,44 @@ class User extends Authenticatable
 
     public function canRunNetsIn(Club $club): bool
     {
-        return in_array($this->roleIn($club), [Role::Admin, Role::NetControl], true);
+        return in_array($this->roleIn($club), [Role::Admin, Role::Editor, Role::NetControl], true);
+    }
+
+    /** Can write posts and events for this club, or statewide (null) as a platform admin. */
+    public function canPublishFor(?Club $club): bool
+    {
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        return $club && in_array($this->roleIn($club), [Role::Admin, Role::Editor], true);
+    }
+
+    /** Clubs this person can publish for (statewide is separate: isSuperAdmin). */
+    public function publishableClubs(): Collection
+    {
+        return $this->accessibleClubs()->filter(fn (Club $c) => $this->canPublishFor($c))->values();
+    }
+
+    /** Ids of clubs this person belongs to (all clubs for a platform admin). */
+    public function clubIds(): array
+    {
+        return $this->accessibleClubs()->pluck('id')->all();
+    }
+
+    public function dashboardWidgets(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(DashboardWidget::class)->orderBy('position');
+    }
+
+    /** Secret for the personal calendar feed (made on first use). */
+    public function calendarToken(): string
+    {
+        if (! $this->calendar_token) {
+            $this->forceFill(['calendar_token' => \Illuminate\Support\Str::random(40)])->saveQuietly();
+        }
+
+        return $this->calendar_token;
     }
 
     public function isAdminOf(Club $club): bool

@@ -52,6 +52,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('view-club', fn (User $user, Club $club) => $user->roleIn($club) !== null && ($club->is_active || $user->isSuperAdmin()));
         Gate::define('run-nets', fn (User $user, Club $club) => $user->canRunNetsIn($club));
         Gate::define('manage-members', fn (User $user, Club $club) => $user->canRunNetsIn($club));
+        Gate::define('publish', fn (User $user) => $user->isSuperAdmin() || $user->publishableClubs()->isNotEmpty());
         Gate::define('manage-club', fn (User $user, Club $club) => $user->isAdminOf($club));
 
         // Security audit trail
